@@ -17,6 +17,9 @@ def before_migrate():
 def after_migrate():
 	# Reset only this app's DocPerm rows, so existing sites receive the new matrix.
 	from frappe.permissions import reset_perms
+	from social_welfare.rag import create_tables
+
+	create_tables()
 
 	for doctype in (
 		"Household",

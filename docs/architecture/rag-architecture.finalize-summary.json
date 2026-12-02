@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/rag.json",
+    "sha256": "d54cb0d956b76c68b012dc6437d0d7a2412289e835c0a1bf3b10652f7188d0eb",
+    "bytes": 5355
+  },
+  "artifact": {
+    "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/rag-architecture.html",
+    "sha256": "499b70d0fe4032404dd84f82a7ec611407e7fe798fdbee4e01cff3058c5319c3",
+    "bytes": 953543
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/mac/Desktop/CSHTTT/docs/architecture/rag-architecture.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v24.3.0, libuv 1.52.1, darwin; pid=48444, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/rag-architecture.finalize.json",
+    "summaryReceipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/rag-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/rag-architecture.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2226,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

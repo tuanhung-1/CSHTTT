@@ -1,0 +1,420 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kiến trúc Frappe Framework & Bench trong ERP An sinh xã hội",
+    "subtitle": "Một Bench phát triển, một site mặc định; cấu hình và tiến trình theo mã nguồn hiện tại",
+    "output": "docs/architecture/frappe-bench-detail.html",
+    "quality_profile": "showcase",
+    "visual_preset": "blueprint",
+    "feedback_links": false,
+    "parentHref": "system-architecture.html",
+    "repository": {
+      "url": "https://github.com/tuanhung-1/CSHTTT.git",
+      "revision": "ac99417c48f1bb4d45ddfa848bac9f95c3d7a8dc",
+      "link_mode": "local-only"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "external",
+      "label": "Trình duyệt",
+      "sublabel": "Desk trên web",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/page/an_sinh_xa_hoi/an_sinh_xa_hoi.js",
+          "line": 1,
+          "end_line": 36
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "type": "backend",
+      "label": "Frappe web process",
+      "sublabel": "bench serve :8000",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 3,
+          "end_line": 3
+        }
+      ]
+    },
+    {
+      "id": "config",
+      "type": "external",
+      "label": "Bench config",
+      "sublabel": "common_site_config.json",
+      "sources": [
+        {
+          "path": "development/frappe-bench/sites/common_site_config.json",
+          "line": 1,
+          "end_line": 19
+        }
+      ]
+    },
+    {
+      "id": "site",
+      "type": "backend",
+      "label": "Site mặc định",
+      "sublabel": "development.localhost",
+      "sources": [
+        {
+          "path": "development/frappe-bench/sites/common_site_config.json",
+          "line": 3,
+          "end_line": 19
+        }
+      ]
+    },
+    {
+      "id": "frappe",
+      "type": "backend",
+      "label": "Frappe Framework",
+      "sublabel": "App nền trong Bench",
+      "sources": [
+        {
+          "path": "development/frappe-bench/sites/apps.txt",
+          "line": 1,
+          "end_line": 3
+        }
+      ]
+    },
+    {
+      "id": "erpnext",
+      "type": "backend",
+      "label": "ERPNext",
+      "sublabel": "App có trong Bench",
+      "sources": [
+        {
+          "path": "development/frappe-bench/sites/apps.txt",
+          "line": 1,
+          "end_line": 3
+        }
+      ]
+    },
+    {
+      "id": "welfare",
+      "type": "backend",
+      "label": "social_welfare",
+      "sublabel": "Desk, DocType, API, hooks",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/hooks.py",
+          "line": 1,
+          "end_line": 16
+        },
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/hooks.py",
+          "line": 344,
+          "end_line": 365
+        }
+      ],
+      "href": "module-architecture.html"
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Session & quyền",
+      "sublabel": "Role, list và DocType",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/hooks.py",
+          "line": 348,
+          "end_line": 361
+        },
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/permissions.py",
+          "line": 16,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "rag",
+      "type": "backend",
+      "label": "RAG API",
+      "sublabel": "Hỏi ERP hoặc tài liệu",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 187,
+          "end_line": 209
+        }
+      ],
+      "href": "rag-architecture.html"
+    },
+    {
+      "id": "database",
+      "type": "database",
+      "label": "MariaDB 11.8",
+      "sublabel": "DocType và bảng RAG",
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 201,
+          "end_line": 209
+        }
+      ]
+    },
+    {
+      "id": "redis_cache",
+      "type": "database",
+      "label": "Redis cache",
+      "sublabel": "redis-cache:6379",
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 37,
+          "end_line": 38
+        },
+        {
+          "path": "development/frappe-bench/sites/common_site_config.json",
+          "line": 10,
+          "end_line": 10
+        }
+      ]
+    },
+    {
+      "id": "redis_queue",
+      "type": "messagebus",
+      "label": "Redis queue",
+      "sublabel": "redis-queue:6379",
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 40,
+          "end_line": 41
+        },
+        {
+          "path": "development/frappe-bench/sites/common_site_config.json",
+          "line": 11,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "socketio",
+      "type": "backend",
+      "label": "Socket.IO",
+      "sublabel": "bench socketio :9000",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 6,
+          "end_line": 6
+        },
+        {
+          "path": "development/frappe-bench/sites/common_site_config.json",
+          "line": 12,
+          "end_line": 17
+        },
+        {
+          "path": "development/frappe-bench/apps/frappe/realtime/index.js",
+          "line": 72,
+          "end_line": 96
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "type": "backend",
+      "label": "Scheduler",
+      "sublabel": "bench schedule",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 12,
+          "end_line": 12
+        },
+        {
+          "path": "development/frappe-bench/apps/frappe/frappe/utils/scheduler.py",
+          "line": 95,
+          "end_line": 143
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "bench worker",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 14,
+          "end_line": 14
+        },
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 104,
+          "end_line": 113
+        },
+        {
+          "path": "development/frappe-bench/apps/frappe/frappe/utils/background_jobs.py",
+          "line": 76,
+          "end_line": 105
+        }
+      ]
+    },
+    {
+      "id": "watcher",
+      "type": "backend",
+      "label": "Asset watcher",
+      "sublabel": "bench watch (dev)",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 9,
+          "end_line": 9
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Bench / container frappe (môi trường phát triển)",
+      "wraps": [
+        "web",
+        "config",
+        "site",
+        "frappe",
+        "erpnext",
+        "welfare",
+        "auth",
+        "rag",
+        "socketio",
+        "scheduler",
+        "worker",
+        "watcher"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Dịch vụ Compose",
+      "wraps": [
+        "database",
+        "redis_cache",
+        "redis_queue"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "browser",
+      "to": "web",
+      "label": "Desk / API :8000",
+      "variant": "emphasis"
+    },
+    {
+      "from": "web",
+      "to": "site",
+      "label": "site mặc định"
+    },
+    {
+      "from": "config",
+      "to": "site",
+      "label": "cấu hình"
+    },
+    {
+      "from": "site",
+      "to": "frappe",
+      "label": "app nền"
+    },
+    {
+      "from": "frappe",
+      "to": "erpnext",
+      "label": "app cài"
+    },
+    {
+      "from": "frappe",
+      "to": "welfare",
+      "label": "custom app",
+      "variant": "emphasis"
+    },
+    {
+      "from": "welfare",
+      "to": "auth",
+      "label": "hooks quyền",
+      "variant": "security"
+    },
+    {
+      "from": "welfare",
+      "to": "rag",
+      "label": "chat / API"
+    },
+    {
+      "from": "welfare",
+      "to": "database",
+      "label": "DocType SQL"
+    },
+    {
+      "from": "rag",
+      "to": "database",
+      "label": "RAG SQL"
+    },
+    {
+      "from": "frappe",
+      "to": "redis_cache",
+      "label": "cache"
+    },
+    {
+      "from": "socketio",
+      "to": "redis_queue",
+      "label": "pub/sub events"
+    },
+    {
+      "from": "scheduler",
+      "to": "redis_queue",
+      "label": "scheduled jobs",
+      "variant": "dashed"
+    },
+    {
+      "from": "rag",
+      "to": "redis_queue",
+      "label": "enqueue index",
+      "variant": "dashed"
+    },
+    {
+      "from": "redis_queue",
+      "to": "worker",
+      "label": "background jobs",
+      "variant": "dashed"
+    },
+    {
+      "from": "worker",
+      "to": "rag",
+      "label": "chạy index",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cấu hình đã xác minh",
+      "items": [
+        "Một site mặc định: development.localhost; ba app trong apps.txt.",
+        "Procfile chạy web, socketio, watch, scheduler và worker.",
+        "Compose định nghĩa MariaDB, Redis cache, Redis queue và container Bench."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Phạm vi môi trường",
+      "items": [
+        "Sơ đồ mô tả môi trường phát triển trong repo, không phải topology production.",
+        "Nginx, Bench thứ hai, Fail2ban và wkhtmltopdf trong hình mẫu không được xác nhận ở cấu hình này."
+      ]
+    }
+  ]
+}

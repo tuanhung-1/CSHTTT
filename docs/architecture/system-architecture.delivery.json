@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "917f70fc-a415-4e94-b0da-e6b7a4851492",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/system.json",
+  "output": "/Users/mac/Desktop/CSHTTT/docs/architecture/system-architecture.html",
+  "specification": {
+    "sha256": "d6dea66167caefcdc972a109023a11415edd1b40ec6736bafcf44f5a321ed8ff",
+    "bytes": 6018
+  },
+  "artifact": {
+    "sha256": "1f268a1c59c49cbeea23dae068bf61252435b1e2c85e263bdd33d4dd22fa2ced",
+    "bytes": 959192
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "0ea5f315-3e75-4aa3-a8b4-f8ca65107ab4",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/rag.json",
+  "output": "/Users/mac/Desktop/CSHTTT/docs/architecture/rag-architecture.html",
+  "specification": {
+    "sha256": "d54cb0d956b76c68b012dc6437d0d7a2412289e835c0a1bf3b10652f7188d0eb",
+    "bytes": 5355
+  },
+  "artifact": {
+    "sha256": "499b70d0fe4032404dd84f82a7ec611407e7fe798fdbee4e01cff3058c5319c3",
+    "bytes": 953543
+  }
+}

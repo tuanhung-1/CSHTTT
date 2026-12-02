@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kiến trúc tổng thể ERP An sinh xã hội",
+    "output": "docs/architecture/system-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tuanhung-1/CSHTTT.git",
+      "revision": "e30e2d26919d4d4c4ff0e1f106586309a5f80daa",
+      "link_mode": "local-only"
+    },
+    "feedback_links": false
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "users",
+      "type": "external",
+      "label": "Người dùng",
+      "sublabel": "Desk trên trình duyệt",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/page/an_sinh_xa_hoi/an_sinh_xa_hoi.js",
+          "line": 1,
+          "end_line": 36
+        }
+      ]
+    },
+    {
+      "id": "frappe",
+      "type": "backend",
+      "label": "Frappe Framework",
+      "sublabel": "Bench web, API và session",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 3,
+          "end_line": 14
+        },
+        {
+          "path": "development/frappe-bench/sites/common_site_config.json",
+          "line": 10,
+          "end_line": 12
+        }
+      ],
+      "href": "module-architecture.html"
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Phân quyền",
+      "sublabel": "Role và phạm vi hồ sơ",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/permissions.py",
+          "line": 5,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "erpnext",
+      "type": "backend",
+      "label": "ERPNext",
+      "sublabel": "App cài trong Bench",
+      "sources": [
+        {
+          "path": "development/frappe-bench/sites/apps.txt",
+          "line": 1,
+          "end_line": 3
+        }
+      ]
+    },
+    {
+      "id": "welfare",
+      "type": "backend",
+      "label": "social_welfare",
+      "sublabel": "DocType, API, nghiệp vụ",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/hooks.py",
+          "line": 344,
+          "end_line": 365
+        }
+      ],
+      "href": "module-architecture.html"
+    },
+    {
+      "id": "rag",
+      "type": "backend",
+      "label": "AI & RAG",
+      "sublabel": "Chat tài liệu và hỏi ERP",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 187,
+          "end_line": 209
+        }
+      ],
+      "href": "rag-architecture.html"
+    },
+    {
+      "id": "mariadb",
+      "type": "database",
+      "label": "MariaDB 11.8",
+      "sublabel": "DocType và vector 768 chiều",
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "redis_cache",
+      "type": "database",
+      "label": "Redis cache",
+      "sublabel": "Dịch vụ cache",
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 37,
+          "end_line": 38
+        }
+      ]
+    },
+    {
+      "id": "redis_queue",
+      "type": "messagebus",
+      "label": "Redis queue",
+      "sublabel": "Hàng đợi tác vụ",
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 40,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Bench worker",
+      "sublabel": "Lập chỉ mục nền",
+      "sources": [
+        {
+          "path": "development/frappe-bench/Procfile",
+          "line": 12,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Gemini API",
+      "sublabel": "Embedding và LLM",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag_helpers.py",
+          "line": 103,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Frappe Files",
+      "sublabel": "Tài liệu nạp riêng tư",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 89,
+          "end_line": 109
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "users",
+      "to": "frappe",
+      "label": "Desk / API"
+    },
+    {
+      "from": "frappe",
+      "to": "auth",
+      "label": "session + role",
+      "variant": "security"
+    },
+    {
+      "from": "frappe",
+      "to": "welfare",
+      "label": "gọi app"
+    },
+    {
+      "from": "frappe",
+      "to": "erpnext",
+      "label": "app trong Bench"
+    },
+    {
+      "from": "welfare",
+      "to": "mariadb",
+      "label": "DocType SQL"
+    },
+    {
+      "from": "welfare",
+      "to": "rag",
+      "label": "chat / nạp tài liệu"
+    },
+    {
+      "from": "rag",
+      "to": "mariadb",
+      "label": "vector SQL"
+    },
+    {
+      "from": "rag",
+      "to": "gemini",
+      "label": "embed / generate"
+    },
+    {
+      "from": "rag",
+      "to": "files",
+      "label": "đọc nguồn"
+    },
+    {
+      "from": "rag",
+      "to": "redis_queue",
+      "label": "enqueue index",
+      "variant": "dashed"
+    },
+    {
+      "from": "redis_queue",
+      "to": "worker",
+      "label": "job",
+      "variant": "dashed"
+    },
+    {
+      "from": "worker",
+      "to": "rag",
+      "label": "chạy index",
+      "variant": "dashed"
+    },
+    {
+      "from": "frappe",
+      "to": "redis_cache",
+      "label": "cache"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Phạm vi xác minh",
+      "items": [
+        "Môi trường dev theo Compose và Bench trong repo.",
+        "Tích hợp RAG hiện có trong working tree chưa commit."
+      ]
+    }
+  ]
+}

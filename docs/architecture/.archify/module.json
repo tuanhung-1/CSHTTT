@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kiến trúc phân hệ social_welfare",
+    "output": "docs/architecture/module-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tuanhung-1/CSHTTT.git",
+      "revision": "e30e2d26919d4d4c4ff0e1f106586309a5f80daa",
+      "link_mode": "local-only"
+    },
+    "feedback_links": false,
+    "parentHref": "system-architecture.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "desk",
+      "type": "frontend",
+      "label": "Desk & API",
+      "sublabel": "Dashboard, form, thao tác",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/api.py",
+          "line": 91,
+          "end_line": 109
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "type": "security",
+      "label": "Quyền truy cập",
+      "sublabel": "Role và hồ sơ được giao",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/permissions.py",
+          "line": 16,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "registry",
+      "type": "backend",
+      "label": "Hộ & công dân",
+      "sublabel": "Hồ sơ, phân loại hiệu lực",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/doctype/household_classification/household_classification.py",
+          "line": 5,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "backend",
+      "label": "Chính sách & chương trình",
+      "sublabel": "Phiên bản, quy tắc, nhóm",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/eligibility.py",
+          "line": 149,
+          "end_line": 166
+        }
+      ]
+    },
+    {
+      "id": "eligibility",
+      "type": "backend",
+      "label": "Rà soát đối tượng",
+      "sublabel": "Eligibility Run / Result",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/eligibility.py",
+          "line": 168,
+          "end_line": 199
+        }
+      ]
+    },
+    {
+      "id": "verification",
+      "type": "backend",
+      "label": "Xác minh",
+      "sublabel": "Yêu cầu và kết luận",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/verification.py",
+          "line": 29,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "type": "backend",
+      "label": "Đợt trình & phê duyệt",
+      "sublabel": "Chọn kết quả, quyết định",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/bulk.py",
+          "line": 28,
+          "end_line": 34
+        }
+      ]
+    },
+    {
+      "id": "finance",
+      "type": "backend",
+      "label": "Chi trả & báo cáo",
+      "sublabel": "Disbursement, báo cáo",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/bulk.py",
+          "line": 114,
+          "end_line": 158
+        }
+      ]
+    },
+    {
+      "id": "assistant",
+      "type": "backend",
+      "label": "Trợ lý RAG / ERP",
+      "sublabel": "Tài liệu và truy vấn hộ",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 187,
+          "end_line": 197
+        }
+      ],
+      "href": "rag-architecture.html"
+    }
+  ],
+  "connections": [
+    {
+      "from": "desk",
+      "to": "access",
+      "label": "kiểm tra quyền",
+      "variant": "security"
+    },
+    {
+      "from": "desk",
+      "to": "registry",
+      "label": "xem / cập nhật"
+    },
+    {
+      "from": "desk",
+      "to": "policy",
+      "label": "quản lý"
+    },
+    {
+      "from": "desk",
+      "to": "assistant",
+      "label": "hỏi đáp"
+    },
+    {
+      "from": "registry",
+      "to": "eligibility",
+      "label": "dữ liệu đối tượng"
+    },
+    {
+      "from": "policy",
+      "to": "eligibility",
+      "label": "quy tắc xét"
+    },
+    {
+      "from": "eligibility",
+      "to": "verification",
+      "label": "cần xác minh"
+    },
+    {
+      "from": "eligibility",
+      "to": "approval",
+      "label": "kết quả xét"
+    },
+    {
+      "from": "approval",
+      "to": "finance",
+      "label": "đợt đã duyệt"
+    },
+    {
+      "from": "assistant",
+      "to": "registry",
+      "label": "đọc theo quyền",
+      "variant": "security"
+    }
+  ]
+}

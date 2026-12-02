@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail.json",
+    "sha256": "1d9a1924ad088dfb9f54a17f188814b2cddb9527af5976a44a5ce314d300c40e",
+    "bytes": 9968
+  },
+  "artifact": {
+    "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+    "sha256": "f390d2db1d62d150d1624456f7ca1ab15cde53b82eb8c45f5dc9ccf7a6b66b08",
+    "bytes": 970200
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v24.3.0, libuv 1.52.1, darwin; pid=50439, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review/frappe-bench-detail.finalize.json",
+    "summaryReceipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review/frappe-bench-detail.finalize-summary.json",
+    "browserCheckReceipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review/frappe-bench-detail.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 6920,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kiến trúc RAG tích hợp Frappe ERP",
+    "output": "docs/architecture/rag-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tuanhung-1/CSHTTT.git",
+      "revision": "e30e2d26919d4d4c4ff0e1f106586309a5f80daa",
+      "link_mode": "local-only"
+    },
+    "feedback_links": false,
+    "parentHref": "system-architecture.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "admin",
+      "type": "external",
+      "label": "Administrator",
+      "sublabel": "Nạp nguồn dùng chung",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/page/an_sinh_xa_hoi/an_sinh_xa_hoi.js",
+          "line": 169,
+          "end_line": 180
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "type": "frontend",
+      "label": "Chatbox Desk",
+      "sublabel": "Câu hỏi từ role đăng nhập",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/page/an_sinh_xa_hoi/an_sinh_xa_hoi.js",
+          "line": 130,
+          "end_line": 158
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Frappe RAG API",
+      "sublabel": "Xác thực và điều phối",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 187,
+          "end_line": 197
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "type": "database",
+      "label": "Frappe File",
+      "sublabel": "PDF, DOCX, TXT, MD",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 89,
+          "end_line": 103
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "type": "messagebus",
+      "label": "Redis queue",
+      "sublabel": "Job nạp tài liệu",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 104,
+          "end_line": 110
+        }
+      ]
+    },
+    {
+      "id": "index",
+      "type": "backend",
+      "label": "Index worker",
+      "sublabel": "Tách trang, chunk, embed",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 113,
+          "end_line": 133
+        }
+      ]
+    },
+    {
+      "id": "vectors",
+      "type": "database",
+      "label": "MariaDB vector",
+      "sublabel": "Chunk + VECTOR(768)",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 36,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "retrieval",
+      "type": "backend",
+      "label": "Vector retrieval",
+      "sublabel": "Top 5, cosine",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py",
+          "line": 198,
+          "end_line": 215
+        }
+      ]
+    },
+    {
+      "id": "erp_query",
+      "type": "backend",
+      "label": "ERP query router",
+      "sublabel": "Hộ gia đình theo quyền",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/erp_chat.py",
+          "line": 257,
+          "end_line": 273
+        }
+      ]
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Gemini API",
+      "sublabel": "Embedding và trả lời có nguồn",
+      "sources": [
+        {
+          "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag_helpers.py",
+          "line": 152,
+          "end_line": 160
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "admin",
+      "to": "file",
+      "label": "upload riêng tư"
+    },
+    {
+      "from": "admin",
+      "to": "api",
+      "label": "yêu cầu index"
+    },
+    {
+      "from": "api",
+      "to": "queue",
+      "label": "enqueue",
+      "variant": "dashed"
+    },
+    {
+      "from": "queue",
+      "to": "index",
+      "label": "job nền",
+      "variant": "dashed"
+    },
+    {
+      "from": "index",
+      "to": "file",
+      "label": "đọc file"
+    },
+    {
+      "from": "index",
+      "to": "gemini",
+      "label": "embed đoạn"
+    },
+    {
+      "from": "index",
+      "to": "vectors",
+      "label": "ghi vector"
+    },
+    {
+      "from": "chat",
+      "to": "api",
+      "label": "câu hỏi"
+    },
+    {
+      "from": "api",
+      "to": "erp_query",
+      "label": "nếu hỏi dữ liệu ERP"
+    },
+    {
+      "from": "api",
+      "to": "retrieval",
+      "label": "nếu hỏi tài liệu"
+    },
+    {
+      "from": "retrieval",
+      "to": "gemini",
+      "label": "embed query + generate"
+    },
+    {
+      "from": "retrieval",
+      "to": "vectors",
+      "label": "top K cosine"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Hai nhánh trả lời",
+      "items": [
+        "Câu hỏi ERP dùng truy vấn Frappe có kiểm tra quyền; không gửi hồ sơ hộ tới Gemini.",
+        "Câu hỏi tài liệu tìm vector rồi gửi đoạn nguồn tới Gemini."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "554f8dbf-7cf5-4cba-9b31-0803071bd0d6",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail.json",
+  "output": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+  "specification": {
+    "sha256": "1d9a1924ad088dfb9f54a17f188814b2cddb9527af5976a44a5ce314d300c40e",
+    "bytes": 9968
+  },
+  "artifact": {
+    "sha256": "f390d2db1d62d150d1624456f7ca1ab15cde53b82eb8c45f5dc9ccf7a6b66b08",
+    "bytes": 970200
+  }
+}

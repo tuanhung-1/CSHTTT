@@ -36,5 +36,52 @@
 .ward-guidance h3 { font-size:13px; color:var(--ward-teal); font-weight:700; }
 .ward-guidance p,.ward-side>p { font-size:12px; line-height:1.8; color:var(--text-muted); }
 .ward-guidance small { font-size:11px; color:var(--text-muted); }
+.ward-chat-widget { position:fixed; right:24px; bottom:24px; z-index:1050; font-size:14px; }
+.ward-chat-launcher { display:flex; align-items:center; gap:10px; padding:12px 18px; color:#fff; background:#126a64; border:0; border-radius:30px; box-shadow:0 8px 28px #082e2a55; cursor:pointer; font-weight:650!important; }
+.ward-chat-launcher span:first-child { display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:#ffffff28; font-size:18px; }
+.ward-chat-launcher:hover { background:#0f5954; }
+.ward-chat-panel { width:min(390px,calc(100vw - 24px)); height:min(570px,calc(100dvh - 32px)); display:flex; flex-direction:column; overflow:hidden; border:1px solid #d2e1df; border-radius:20px; background:var(--card-bg); box-shadow:0 18px 60px #092e2a40; }
+.ward-chat-panel[hidden],.ward-chat-launcher[hidden] { display:none; }
+.ward-chat-heading { display:flex; align-items:center; gap:11px; padding:16px; color:#fff; background:linear-gradient(110deg,#123b48,#126a64); }
+.ward-chat-avatar { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:13px; background:#ffffff22; font-weight:800; }
+.ward-chat-identity { flex:1; min-width:0; }
+.ward-chat-heading h2 { margin:0 0 3px; color:#fff; font-size:17px; font-weight:700; }
+.ward-chat-heading p { margin:0; color:#d3eee8; font-size:11px; }
+.ward-chat-dot { display:inline-block; width:7px; height:7px; margin-right:4px; border-radius:50%; background:#a6e372; }
+.ward-chat-close,.ward-chat-upload { flex:none; border:0; padding:0 4px; background:transparent; color:#e2f2ee; font-size:25px!important; line-height:1; cursor:pointer; }
+.ward-chat-close:hover,.ward-chat-upload:hover { color:#fff; }
+.ward-chat-messages { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding:18px 15px; }
+.ward-chat-message { max-width:88%; padding:11px 13px; border-radius:15px; overflow-wrap:anywhere; line-height:1.6; }
+.ward-chat-user { align-self:end; background:#dff1ed; color:#173a35; border-bottom-right-radius:4px; }
+.ward-chat-answer { align-self:start; background:var(--subtle-fg); border-bottom-left-radius:4px; }
+.ward-chat-bullet { position:relative; padding-left:16px; }
+.ward-chat-bullet::before { content:'•'; position:absolute; left:2px; }
+.ward-chat-break { height:9px; }
+.ward-chat-message code { padding:1px 4px; border-radius:4px; background:#0000000d; color:inherit; }
+.ward-chat-answer a { color:#087f74; font-weight:650; text-decoration:underline; }
+.ward-chat-sources { display:flex; flex-direction:column; align-items:start; gap:6px; margin-top:12px; color:var(--text-muted); }
+.ward-chat-sources-label { font-weight:600; }
+.ward-chat-sources a { max-width:100%; border:1px solid var(--ward-line); border-radius:6px; padding:5px 7px; text-decoration:none; font-weight:500; overflow-wrap:anywhere; }
+.ward-chat-suggestions { display:flex; gap:8px; overflow-x:auto; padding:10px 15px; border-top:1px solid var(--ward-line); }
+.ward-chat-suggestions button { flex:none; border:1px solid var(--ward-line); border-radius:20px; padding:6px 10px; background:transparent; color:var(--text-color); font-size:11px!important; cursor:pointer; }
+.ward-chat-suggestions button:hover { border-color:#087f74; }
+.ward-chat-form { display:flex; align-items:center; gap:8px; margin:0 15px; padding:6px 6px 6px 13px; border:1px solid #b8cfca; border-radius:24px; background:var(--card-bg); }
+.ward-chat-form:focus-within { outline:2px solid #087f74; }
+.ward-chat-input { min-width:0; flex:1; border:0; outline:0; background:transparent; color:var(--text-color); }
+.ward-chat-send { flex:none; width:32px; height:32px; border:0; border-radius:50%; background:#087f74; color:#fff; cursor:pointer; }
+.ward-chat-send:disabled { opacity:.5; cursor:wait; }
+.ward-chat-status { min-height:16px; margin:5px 17px 7px; color:var(--text-muted); font-size:11px; }
+.ward-preview-backdrop { position:fixed; inset:0; z-index:1100; display:grid; place-items:center; padding:20px; background:#102c2ccc; }
+.ward-preview-backdrop[hidden] { display:none; }
+.ward-preview-dialog { width:min(900px,100%); height:min(82dvh,850px); display:flex; flex-direction:column; overflow:hidden; border-radius:16px; background:var(--card-bg); box-shadow:0 20px 70px #071c1c70; }
+.ward-preview-heading { display:flex; align-items:center; gap:12px; padding:15px 20px; border-bottom:1px solid var(--ward-line); }
+.ward-preview-title { flex:1; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; }
+.ward-preview-close { flex:none; border:0; background:transparent; color:var(--text-color); font-size:28px!important; line-height:1; cursor:pointer; }
+.ward-preview-body { flex:1; min-height:0; overflow:auto; padding:20px; }
+.ward-preview-body iframe { width:100%; height:100%; border:0; }
+.ward-preview-text { max-width:780px; margin:auto; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.75; }
+.ward-preview-note { margin-top:18px; color:var(--text-muted); font-size:12px; }
 @media(max-width:900px) { .ward-body { grid-template-columns:1fr; } .ward-hero-mark { display:none; } }
 @media(max-width:500px) { .ward-hero { padding:22px; } .ward-hero h1 { font-size:23px; } .ward-cards { grid-template-columns:1fr 1fr; } .ward-task-row { align-items:flex-start; flex-direction:column; } .ward-section-title>span { display:none; } }
+@media(max-width:500px) { .ward-chat-widget { right:8px; bottom:8px; } .ward-chat-panel { width:calc(100vw - 16px); height:min(620px,calc(100dvh - 16px)); } }
+@media(max-width:500px) { .ward-preview-backdrop { padding:8px; } .ward-preview-dialog { height:calc(100dvh - 16px); } }

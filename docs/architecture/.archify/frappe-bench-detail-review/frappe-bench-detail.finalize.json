@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-01T04:53:22.903Z",
+  "specification": {
+    "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail.json",
+    "sha256": "1d9a1924ad088dfb9f54a17f188814b2cddb9527af5976a44a5ce314d300c40e",
+    "bytes": 9968
+  },
+  "artifact": {
+    "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+    "sha256": "f390d2db1d62d150d1624456f7ca1ab15cde53b82eb8c45f5dc9ccf7a6b66b08",
+    "bytes": 970200
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/opt/homebrew/Cellar/node/24.3.0/bin/node",
+        "/Users/mac/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail.json",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/source-snapshot",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "1d9a1924ad088dfb9f54a17f188814b2cddb9527af5976a44a5ce314d300c40e",
+          "bytes": 9968
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 6505,
+      "command": [
+        "/opt/homebrew/Cellar/node/24.3.0/bin/node",
+        "/Users/mac/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail.json",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/source-snapshot",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "554f8dbf-7cf5-4cba-9b31-0803071bd0d6",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail.json",
+        "output": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+        "specification": {
+          "sha256": "1d9a1924ad088dfb9f54a17f188814b2cddb9527af5976a44a5ce314d300c40e",
+          "bytes": 9968
+        },
+        "artifact": {
+          "sha256": "f390d2db1d62d150d1624456f7ca1ab15cde53b82eb8c45f5dc9ccf7a6b66b08",
+          "bytes": 970200
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/tuanhung-1/CSHTTT",
+          "revision": "ac99417c48f1bb4d45ddfa848bac9f95c3d7a8dc",
+          "references": 26,
+          "linkMode": "local-only"
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 144,
+      "command": [
+        "/opt/homebrew/Cellar/node/24.3.0/bin/node",
+        "/Users/mac/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+        "artifact": {
+          "sha256": "f390d2db1d62d150d1624456f7ca1ab15cde53b82eb8c45f5dc9ccf7a6b66b08",
+          "bytes": 970200
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 4,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 20,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 6.666666666666667,
+            "maxBends": 2,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1.208,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 8,
+            "minInteriorSegmentPx": 346,
+            "shortSegmentCount": 1,
+            "shortEndpointSegmentCount": 1,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [
+              {
+                "left": {
+                  "from": "welfare",
+                  "to": "database",
+                  "label": "DocType SQL",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "from": "rag",
+                  "to": "redis_queue",
+                  "label": "enqueue index",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "point": [
+                  457,
+                  780
+                ]
+              },
+              {
+                "left": {
+                  "from": "welfare",
+                  "to": "database",
+                  "label": "DocType SQL",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "from": "worker",
+                  "to": "rag",
+                  "label": "chạy index",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  457,
+                  766
+                ]
+              },
+              {
+                "left": {
+                  "from": "frappe",
+                  "to": "redis_cache",
+                  "label": "cache",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "right": {
+                  "from": "rag",
+                  "to": "redis_queue",
+                  "label": "enqueue index",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "point": [
+                  517.5,
+                  780
+                ]
+              },
+              {
+                "left": {
+                  "from": "frappe",
+                  "to": "redis_cache",
+                  "label": "cache",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "right": {
+                  "from": "worker",
+                  "to": "rag",
+                  "label": "chạy index",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  517.5,
+                  766
+                ]
+              }
+            ],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": false,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": false,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": null,
+              "from": "web",
+              "to": "site"
+            },
+            "minimumSourceTextPx": 8,
+            "minimumProjectedTextPx": 6.666666666666667,
+            "semanticTextCount": 50
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "554f8dbf-7cf5-4cba-9b31-0803071bd0d6"
+      }
+    },
+    "browser-check": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": 44,
+      "command": [
+        "/opt/homebrew/Cellar/node/24.3.0/bin/node",
+        "/Users/mac/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+        "--json",
+        "--require-provenance",
+        "--out-dir",
+        "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "fail",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "554f8dbf-7cf5-4cba-9b31-0803071bd0d6",
+        "artifact": {
+          "path": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html",
+          "sha256": "f390d2db1d62d150d1624456f7ca1ab15cde53b82eb8c45f5dc9ccf7a6b66b08",
+          "bytes": 970200
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/browser-check-runtime",
+            "severity": "error",
+            "message": "browser-check could not complete its Chrome inspection.",
+            "subject": {
+              "artifact": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html"
+            },
+            "evidence": {
+              "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v24.3.0, libuv 1.52.1, darwin; pid=50439, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+            },
+            "supportedFixes": [
+              "resolve the reported Chrome inspection error, then rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "fail",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "fail",
+          "viewports": []
+        },
+        "readability": {
+          "status": "fail",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "fail",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "directory": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review",
+          "receipt": "frappe-bench-detail.browser-check.json",
+          "files": []
+        },
+        "error": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v24.3.0, libuv 1.52.1, darwin; pid=50439, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/Users/mac/Desktop/CSHTTT/docs/architecture/frappe-bench-detail.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome transport: Node v24.3.0, libuv 1.52.1, darwin; pid=50439, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review/frappe-bench-detail.finalize.json",
+    "summaryReceipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review/frappe-bench-detail.finalize-summary.json",
+    "browserCheckReceipt": "/Users/mac/Desktop/CSHTTT/docs/architecture/.archify/frappe-bench-detail-review/frappe-bench-detail.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-12-01T04:53:29.823Z",
+  "durationMs": 6920,
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-unavailable"
+  }
+}

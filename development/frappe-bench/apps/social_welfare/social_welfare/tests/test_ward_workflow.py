@@ -8,6 +8,7 @@ import frappe
 from frappe.model.workflow import apply_workflow
 
 from social_welfare.api import dashboard, household_history, void_classification
+from social_welfare.erp_chat import answer_erp_question
 from social_welfare.permissions import FINANCE, LEADER, OFFICER, VERIFIER
 from social_welfare.social_welfare.doctype.household_classification.household_classification import (
 	get_effective_classification,
@@ -252,3 +253,51 @@ class TestWardWorkflow(unittest.TestCase):
 		doc.save()
 		with self.assertRaises(frappe.ValidationError):
 			apply_workflow(doc, "Approve")
+
+	def test_erp_chat_counts_only_visible_current_classifications(self):
+		from frappe.utils import getdate, nowdate
+
+		year = getdate(nowdate()).year
+		self.classification(start=f"{year}-01-01", end=f"{year}-12-31", period=str(year))
+		frappe.set_user(self.users[VERIFIER])
+		answer = answer_erp_question("Có bao nhiêu hộ nghèo và cận nghèo?")["answer"]
+		self.assertIn("1 hộ nghèo", answer)
+		self.assertIn("0 hộ cận nghèo", answer)
+		self.assertIn("trong 1 hộ bạn có quyền xem", answer)
+		frappe.set_user(self.users[FINANCE])
+		self.assertIn("không có quyền xem phân loại", answer_erp_question("Bao nhiêu hộ nghèo?")["answer"])
+
+	def test_erp_chat_household_lookup_respects_assignment(self):
+		frappe.get_doc({
+			"doctype": "Household", "head_name": "Test Household Extra", "assigned_verifier": self.users[VERIFIER]
+		}).insert()
+		frappe.set_user(self.users[VERIFIER])
+		answer = answer_erp_question("Hộ Test Household thuộc hộ gì, thu nhập bao nhiêu?")["answer"]
+		self.assertIn(self.household.name, answer)
+		self.assertIn("Thu nhập bình quân", answer)
+		self.assertIn("Không tìm thấy", answer_erp_question("Hộ Test Househol thuộc hộ gì?")["answer"])
+		blocked = answer_erp_question("Hộ Unassigned Household thuộc hộ gì?")["answer"]
+		self.assertIn("Không tìm thấy", blocked)
+
+	def test_erp_chat_lists_and_codes_only_visible_households(self):
+		frappe.set_user(self.users[VERIFIER])
+		listed = answer_erp_question("Liệt kê tên của chủ hộ trong các hộ")["answer"]
+		self.assertIn("Test Household", listed)
+		self.assertNotIn("Unassigned Household", listed)
+		visible = answer_erp_question(f"Cho tôi thông tin hộ có mã {self.household.name}")["answer"]
+		self.assertIn(self.household.name, visible)
+		blocked = answer_erp_question(f"Cho tôi thông tin hộ có mã {self.other.name}")["answer"]
+		self.assertIn("Không tìm thấy", blocked)
+
+	def test_erp_chat_filters_households_without_leaking_unassigned_rows(self):
+		frappe.db.set_value("Household", self.household.name, "average_income", 700000)
+		frappe.db.set_value("Household", self.household.name, "member_count", 5)
+		frappe.db.set_value("Household", self.household.name, "residential_group", "Tổ dân phố 3")
+		frappe.set_user(self.users[VERIFIER])
+		self.assertIn("Có 1 hộ", answer_erp_question("Có bao nhiêu hộ thu nhập dưới 1 triệu?")["answer"])
+		listed = answer_erp_question("Liệt kê các hộ có từ 5 thành viên ở tổ dân phố 3")["answer"]
+		self.assertIn(self.household.name, listed)
+		self.assertNotIn(self.other.name, listed)
+		average = answer_erp_question("Thu nhập bình quân của các hộ là bao nhiêu?")["answer"]
+		self.assertIn("700.000 đồng", average)
+		self.assertIsNone(answer_erp_question("Hộ nghèo được hỗ trợ gì theo chính sách?"))
