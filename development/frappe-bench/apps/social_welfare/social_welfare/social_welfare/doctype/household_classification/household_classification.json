@@ -28,6 +28,12 @@
   }
  ],
  "fields": [
+  {"fieldname": "classification_identity_section", "label": "Hộ gia đình và kỳ phân loại", "fieldtype": "Section Break"},
+  {"fieldname": "classification_dates_column", "fieldtype": "Column Break"},
+  {"fieldname": "classification_basis_section", "label": "Căn cứ và minh chứng", "fieldtype": "Section Break"},
+  {"fieldname": "classification_notes_column", "fieldtype": "Column Break"},
+  {"fieldname": "classification_status_section", "label": "Trạng thái hiệu lực", "fieldtype": "Section Break"},
+  {"fieldname": "classification_audit_column", "fieldtype": "Column Break"},
   {
    "fieldname": "household",
    "label": "Hộ gia đình",
@@ -118,17 +124,23 @@
   }
  ],
  "field_order": [
+  "classification_identity_section",
   "household",
   "classification",
   "period",
+  "classification_dates_column",
   "valid_from",
   "valid_to",
+  "classification_basis_section",
   "basis",
+  "classification_notes_column",
   "evidence",
   "notes",
+  "classification_status_section",
   "is_legacy",
   "is_void",
   "void_reason",
+  "classification_audit_column",
   "voided_by",
   "voided_at"
  ]

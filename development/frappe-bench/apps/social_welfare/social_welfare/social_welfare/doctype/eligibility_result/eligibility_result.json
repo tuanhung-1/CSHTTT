@@ -1,7 +1,25 @@
 {
  "doctype": "DocType", "name": "Eligibility Result", "module": "Social Welfare", "autoname": "format:RES-{#####}", "naming_rule": "Expression", "track_changes": 1,
- "field_order": ["ward_overview_section", "ward_flow_panel", "ward_action_panel", "ward_result_details", "ward_verification_history", "result_context_section", "eligibility_run", "beneficiary_type", "household", "citizen", "result_status", "reason_summary", "evaluated_at", "input_snapshot", "rule_details"],
+ "field_order": [
+  "ward_overview_section",
+  "ward_flow_panel",
+  "ward_action_panel",
+  "ward_result_details",
+  "ward_verification_history",
+  "result_context_section",
+  "eligibility_run",
+  "beneficiary_type",
+  "household",
+  "citizen",
+  "result_details_column",
+  "result_status",
+  "evaluated_at",
+  "reason_summary",
+  "input_snapshot",
+  "rule_details"
+ ],
  "fields": [
+  {"fieldname": "result_details_column", "fieldtype": "Column Break"},
   {"fieldname": "ward_overview_section", "label": "Tổng quan kết quả", "fieldtype": "Section Break"},
   {"fieldname": "ward_action_panel", "label": "Thao tác xác minh", "fieldtype": "HTML"},
   {"fieldname": "ward_verification_history", "label": "Lịch sử xác minh", "fieldtype": "HTML"},

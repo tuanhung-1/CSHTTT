@@ -14,8 +14,8 @@ window.wardTargets = {
         frappe.call({method: "social_welfare.api.target_group_history", args: {beneficiary_type: beneficiaryType, name: frm.doc.name}})
             .then(({message: rows}) => {
                 const e = frappe.utils.escape_html;
-                field.$wrapper.html(`${canAssign ? '<div class="ward-target-actions"><button type="button" class="btn btn-primary ward-request-target">Gửi xác minh nhóm</button><button type="button" class="btn btn-default ward-assign-target">Gán nhóm đã xác minh</button></div>' : ""}${rows.length ? `<div class="table-responsive"><table class="table table-bordered">
-                    <thead><tr><th>Nhóm đối tượng</th><th>Hiệu lực</th><th>Xác minh</th><th>Trạng thái</th></tr></thead><tbody>
+                field.$wrapper.html(`${canAssign ? '<div class="ward-target-actions"><button type="button" class="btn btn-primary ward-request-target">Gửi xác minh nhóm</button><button type="button" class="btn btn-default ward-assign-target">Gán nhóm đã xác minh</button></div>' : ""}${rows.length ? `<div class="table-responsive ward-results"><table class="table ward-results-table">
+                    <thead><tr><th scope="col">Nhóm đối tượng</th><th scope="col">Hiệu lực</th><th scope="col">Xác minh</th><th scope="col">Trạng thái</th></tr></thead><tbody>
                     ${rows.map(row => `<tr><td><a href="/desk/target-group-assignment/${encodeURIComponent(row.name)}">${e(row.target_group)}</a></td>
                     <td>${e(frappe.datetime.str_to_user(row.valid_from))} – ${e(frappe.datetime.str_to_user(row.valid_to))}</td>
                     <td>${row.verification_case ? `<a href="/desk/verification-case/${encodeURIComponent(row.verification_case)}">${e(row.verification_case)}</a>` : "Bản ghi cũ"}</td>

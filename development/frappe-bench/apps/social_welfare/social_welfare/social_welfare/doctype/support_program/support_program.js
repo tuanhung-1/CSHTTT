@@ -7,10 +7,12 @@ frappe.ui.form.on("Support Program", {
         const ready = !frm.is_new() && Boolean(frm.doc.policy_version) && frm.doc.active && !frm.doc.is_archived;
         const audience = wardUI.label(frm.doc.beneficiary_type || "Household");
         const target = individual ? frm.doc.target_group_ref : wardUI.label(frm.doc.target_group);
-        const note = ready
-            ? `Chương trình dành cho ${audience.toLowerCase()}. Mỗi lần rà soát sử dụng dữ liệu tại ngày chốt và giữ lại kết quả để đối chiếu.`
-            : "Hoàn thiện đối tượng, phiên bản chính sách đang hiệu lực và trạng thái triển khai trước khi rà soát.";
-        frm.set_intro(note, "blue");
+        const blockers = [];
+        if (!frm.doc.policy_version) blockers.push("chọn phiên bản chính sách trong mục Căn cứ rà soát");
+        if (!frm.doc.active) blockers.push("bật Đang triển khai");
+        if (frm.doc.is_archived) blockers.push("bỏ Đã lưu trữ nếu muốn tiếp tục chương trình");
+        if (frm.is_new()) frm.set_intro("Lưu chương trình trước khi chạy rà soát.", "blue");
+        else frm.set_intro("");
         const flow = frm.fields_dict.ward_flow_panel.$wrapper;
         const e = wardUI.escape;
         const render = (run, batch) => {
@@ -19,14 +21,15 @@ frappe.ui.form.on("Support Program", {
                 ? `Lần rà soát mới nhất đã có đợt trình ${wardUI.label(batch.status).toLowerCase()}.`
                 : run ? `Lần rà soát mới nhất ${wardUI.label(run.status).toLowerCase()}. Xem kết quả trước khi lập đợt trình.`
                     : "Chưa có lần rà soát nào. Cấu hình chương trình rồi chạy rà soát hàng loạt.";
-            flow.html(wardUI.journey({active, eyebrow: "CHƯƠNG TRÌNH HỖ TRỢ", title: frm.doc.program_name || "Chương trình mới", description,
+            flow.html(wardUI.overview({active, eyebrow: "Chương trình hỗ trợ", title: frm.doc.program_name || "Chương trình mới", description,
                 meta: [
                     {label: "Đối tượng", value: audience},
+                    {label: "Phiên bản chính sách", value: frm.doc.policy_version || "Chưa chọn"},
+                    {label: "Ngày chốt xét hưởng", value: frm.doc.cutoff_date ? frappe.datetime.str_to_user(frm.doc.cutoff_date) : "Chưa chọn"},
                     {label: "Nhóm áp dụng", value: target || "Theo quy tắc chính sách"},
-                    {label: "Ngày chốt", value: frm.doc.cutoff_date || "Chưa chọn"},
                 ]}) + `<div class="ward-related">
-                <div><strong>Hồ sơ liên quan</strong><span>Đi theo thứ tự từ lần rà soát đến quyết định.</span></div>
-                ${run ? `<button type="button" class="btn btn-default ward-open-run">Lần rà soát mới nhất · ${e(run.name)} →</button>` : '<span class="ward-related-empty">Chưa có lần rà soát</span>'}
+                <div><strong>Lần rà soát gần nhất</strong><span>${run ? `${e(run.name)} · ${e(wardUI.label(run.status))}` : "Chưa có lần rà soát"}</span></div>
+                ${run ? '<button type="button" class="btn btn-default ward-open-run">Xem kết quả →</button>' : ""}
                 ${batch ? `<button type="button" class="btn btn-default ward-open-batch">Đợt trình · ${e(batch.name)} →</button>` : ""}
             </div>`);
             flow.find(".ward-open-run").on("click", () => frappe.set_route("Form", "Eligibility Run", run.name));
@@ -50,7 +53,10 @@ frappe.ui.form.on("Support Program", {
                 const {message: name} = await frappe.call({method: "social_welfare.eligibility.screen_program", args: {program_name: frm.doc.name}, freeze: true, freeze_message: "Đang rà soát đối tượng…"});
                 frappe.set_route("Form", "Eligibility Run", name);
             }),
-        }] : [], ready ? "Tạo một lần rà soát mới; lịch sử cũ được giữ nguyên." : "Cần lưu chương trình đang triển khai và chọn phiên bản chính sách.");
+        }] : [], ready ? "Mỗi lần chạy lưu một bộ kết quả riêng theo ngày chốt." : `Hãy ${blockers.join(", ")} rồi lưu chương trình.`, {
+            title: "Rà soát chương trình",
+            warning: !ready,
+        });
     },
     beneficiary_type(frm) {
         frm.set_value("target_group_ref", null);

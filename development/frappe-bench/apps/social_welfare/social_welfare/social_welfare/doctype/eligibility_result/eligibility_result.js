@@ -13,30 +13,30 @@ frappe.ui.form.on("Eligibility Result", {
             NEED_VERIFICATION: "Dữ liệu còn thiếu hoặc cần xác minh. Kiểm tra hồ sơ gốc, bổ sung thông tin có căn cứ rồi chạy rà soát mới. Kết quả lần này được giữ nguyên.",
             NOT_ELIGIBLE: "Có ít nhất một điều kiện bắt buộc không đạt. Xem từng dòng bên dưới để biết dữ liệu nào không phù hợp.",
         };
-        frm.fields_dict.ward_flow_panel.$wrapper.html(wardUI.journey({
-            active: 1, eyebrow: "KẾT QUẢ RÀ SOÁT", title: subject,
+        frm.fields_dict.ward_flow_panel.$wrapper.html(wardUI.overview({
+            active: 1, eyebrow: "Kết quả rà soát", title: subject, statusValue: result,
             description: next[result] || "Xem dữ liệu và điều kiện đã dùng để đánh giá.",
-            meta: [{label: "Kết quả", value: wardUI.label(result)}, {label: "Loại đối tượng", value: wardUI.label(frm.doc.beneficiary_type)}, {label: "Lần rà soát", value: frm.doc.eligibility_run}],
+            meta: [{label: "Loại đối tượng", value: wardUI.label(frm.doc.beneficiary_type)}, {label: "Lần rà soát", value: frm.doc.eligibility_run}],
         }));
         frm.fields_dict.ward_result_details.$wrapper.html(`<section class="ward-result-explanation">
-            <div class="ward-result-head"><div><span class="ward-journey-eyebrow">KẾT LUẬN CHO ĐỐI TƯỢNG</span><h3>${e(subject)}</h3></div>${wardUI.status(result)}</div>
-            <p class="ward-result-reason">${e(wardUI.reason(frm.doc.reason_summary || "Chưa có lý do tóm tắt."))}</p>
-            <div class="ward-result-hint">${e(next[result] || "")}</div>
-            <div class="ward-result-table-title"><div><h4>Điều kiện đã xét</h4><p>Đối chiếu dữ liệu ghi nhận với yêu cầu của từng điều kiện tại thời điểm rà soát.</p></div><span>${details.length} điều kiện</span></div>
+            <div class="ward-result-table-title"><div><h3>Căn cứ xét hưởng</h3><p>${e(wardUI.reason(frm.doc.reason_summary || "Chưa có lý do tóm tắt."))}</p></div><span>${details.length} điều kiện</span></div>
             ${details.length ? `<div class="table-responsive"><table class="table ward-results-table"><thead><tr><th>Điều kiện</th><th>Dữ liệu ghi nhận</th><th>Yêu cầu</th><th>Kết quả</th><th>Giải thích</th></tr></thead><tbody>
                 ${details.map(row => `<tr><td><strong>${e(row.rule_name)}</strong></td><td>${e(wardUI.displayValue(row.actual_value))}</td><td>${e(row.expected_value ? wardUI.displayValue(row.expected_value) : "Không yêu cầu giá trị")}</td><td>${wardUI.status(row.evaluation)}</td><td>${e(row.reason || "")}</td></tr>`).join("")}
             </tbody></table></div>` : '<p class="ward-empty">Không có điều kiện chi tiết được lưu cho kết quả này.</p>'}
-            ${frappe.model.can_read("Eligibility Run") ? `<div class="ward-related"><div><strong>Xem toàn bộ lần rà soát</strong><span>Đối chiếu với các đối tượng khác trong cùng lần.</span></div><button type="button" class="btn btn-default ward-back-run">Mở ${e(frm.doc.eligibility_run)} →</button></div>` : ""}
+            ${frappe.model.can_read("Eligibility Run") ? `<div class="ward-related"><div><strong>Lần rà soát gốc</strong><span>${e(frm.doc.eligibility_run)}</span></div><button type="button" class="btn btn-default ward-back-run">← Quay lại lần rà soát</button></div>` : ""}
         </section>`);
         frm.fields_dict.ward_result_details.$wrapper.find(".ward-back-run").on("click", () => frappe.set_route("Form", "Eligibility Run", frm.doc.eligibility_run));
         const officer = frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Officer");
         wardUI.mountActions(frm, officer && result === "NEED_VERIFICATION" ? [{
             label: "Gửi yêu cầu xác minh", kind: "primary", onClick: () => {
                 const dialog = new frappe.ui.Dialog({title: "Yêu cầu xác minh dữ liệu", fields: [
+                    {fieldname: "verification_scope_section", label: "Phạm vi xác minh", fieldtype: "Section Break"},
                     {fieldname: "question_type", label: "Nội dung cần xác minh", fieldtype: "Select", reqd: 1,
                         options: [{value: "TARGET_GROUP", label: "Nhóm đối tượng"}, {value: "RESIDENCY", label: "Địa bàn cư trú"},
                             {value: "CLASSIFICATION", label: "Phân loại hộ"}, {value: "OTHER", label: "Thông tin khác"}]},
+                    {fieldname: "verification_group_column", fieldtype: "Column Break"},
                     {fieldname: "target_group", label: "Nhóm đối tượng (nếu xác minh nhóm)", fieldtype: "Link", options: "Target Group"},
+                    {fieldname: "verification_request_section", label: "Yêu cầu đối chiếu", fieldtype: "Section Break"},
                     {fieldname: "request_note", label: "Vấn đề cần đối chiếu", fieldtype: "Small Text", reqd: 1},
                 ], primary_action_label: "Gửi cho người xác minh", primary_action: async values => {
                     const {message: name} = await frappe.call({method: "social_welfare.verification.create_verification_request",
@@ -44,6 +44,7 @@ frappe.ui.form.on("Eligibility Result", {
                     dialog.hide();
                     frappe.set_route("Form", "Verification Case", name);
                 }});
+                dialog.$wrapper.addClass("ward-grouped-dialog");
                 dialog.show();
             },
         }] : [], "Hộ cần được giao cho Người xác minh trước khi gửi yêu cầu; kết quả cũ được giữ nguyên.");

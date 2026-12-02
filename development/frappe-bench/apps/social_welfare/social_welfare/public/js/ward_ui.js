@@ -14,11 +14,16 @@
         Returned: "Yêu cầu bổ sung", Approved: "Đã phê duyệt", Rejected: "Đã từ chối", Paid: "Đã xác nhận chi",
         poor: "Hộ nghèo", near_poor: "Hộ cận nghèo", disaster: "Ảnh hưởng thiên tai", policy: "Diện chính sách", other: "Khác",
         "Poor Household": "Hộ nghèo", "Near-poor Household": "Hộ cận nghèo", EXISTING: "Đã có khoản hỗ trợ",
+        Normal: "Không thuộc hộ nghèo/cận nghèo",
+        Male: "Nam", Female: "Nữ", Other: "Khác", Head: "Chủ hộ", Spouse: "Vợ hoặc chồng",
+        Child: "Con", Parent: "Cha hoặc mẹ",
     };
     const fieldsByDoctype = {
         "Policy": ["policy_type"],
         "Policy Version": ["status"],
         "Policy Rule": ["condition_type", "operator", "missing_behavior"],
+        "Citizen": ["gender", "relationship"],
+        "Household Classification": ["classification"],
         "Support Program": ["beneficiary_type", "target_group", "support_type", "screening_status"],
         "Target Group Assignment": ["status"],
         "Verification Case": ["status", "beneficiary_type", "question_type", "conclusion"],
@@ -29,22 +34,32 @@
         "Support Application": ["beneficiary_type"],
     };
     const label = value => labels[value] || value || "";
+    const ruleOperator = (value, condition) =>
+        value === "NOT_EXISTS" && condition === "DUPLICATE" ? "Chưa có khoản hỗ trợ tương ứng" : label(value);
     const reason = value => String(value || "").replace(/\b(PASS|FAIL|UNKNOWN)\b/g, code => label(code));
     const escape = value => frappe.utils.escape_html(String(value == null ? "" : value));
     const displayValue = value => String(value || "").split(",").map(part => label(part.trim())).join(", ") || "Chưa có dữ liệu";
     const steps = ["Cấu hình", "Rà soát", "Lập đợt trình", "Lãnh đạo duyệt", "Chi trả"];
 
-    function journey({active, eyebrow, title, description, meta = []}) {
-        return `<section class="ward-journey" aria-label="Tiến độ xử lý">
-            <div class="ward-journey-head"><div><span class="ward-journey-eyebrow">${escape(eyebrow)}</span><h2>${escape(title)}</h2><p>${escape(description)}</p></div>
-            <span class="ward-journey-stage">Bước ${Math.min(active + 1, steps.length)} / ${steps.length}</span></div>
-            <ol class="ward-journey-steps">${steps.map((step, index) => `<li class="${index < active ? "is-done" : index === active ? "is-current" : "is-future"}" ${index === active ? 'aria-current="step"' : ""}><span class="ward-journey-number">${index < active ? "✓" : index + 1}</span><span>${step}</span></li>`).join("")}</ol>
-            ${meta.length ? `<div class="ward-journey-meta">${meta.map(item => `<span><strong>${escape(item.label)}</strong> ${escape(item.value)}</span>`).join("")}</div>` : ""}
+    function overview({eyebrow, title, description, statusValue, meta = [], active}) {
+        const progress = active == null ? "" : `<ol class="ward-journey-steps" aria-label="Tiến độ xử lý">${steps.map((step, index) =>
+            `<li class="${index === active ? "is-current" : ""}" ${index === active ? 'aria-current="step"' : ""}>
+                <span class="ward-journey-number" aria-hidden="true">${index < active ? "✓" : index + 1}</span><span>${step}</span>
+            </li>`).join("")}</ol>`;
+        return `<section class="ward-journey" aria-label="${escape(eyebrow)}">
+            <div class="ward-journey-head">
+                <div><p class="ward-journey-eyebrow">${escape(eyebrow)}</p><h2>${escape(title)}</h2>
+                ${description ? `<p class="ward-journey-description">${escape(description)}</p>` : ""}</div>
+                ${statusValue ? status(statusValue) : ""}
+            </div>
+            ${meta.length ? `<dl class="ward-journey-meta">${meta.map(item =>
+                `<div><dt>${escape(item.label)}</dt><dd>${escape(item.value === "" ? "—" : item.value ?? "—")}</dd></div>`).join("")}</dl>` : ""}
+            ${progress}
         </section>`;
     }
 
-    function metric(labelText, value, tone = "neutral") {
-        return `<div class="ward-metric ward-tone-${tone}"><span>${escape(labelText)}</span><strong>${escape(value)}</strong></div>`;
+    function metric(labelText, value) {
+        return `<div class="ward-metric"><span>${escape(labelText)}</span><strong>${escape(value)}</strong></div>`;
     }
 
     function status(value) {
@@ -61,33 +76,42 @@
                     ? control.df.options.split("\n")
                     : (control.df.options || []).map(option => typeof option === "string" ? option : option.value);
             }
-            control.df.options = control._wardOriginalOptions.map(value => ({value, label: label(value)}));
+            control.df.options = control._wardOriginalOptions.map(value => ({
+                value, label: fieldname === "operator" ? ruleOperator(value, frm.doc.condition_type) : label(value),
+            }));
             control.refresh();
         }
     }
 
-    function mountActions(frm, actions, description) {
+    function mountActions(frm, actions, description, {title = "Thao tác tiếp theo", summary = "", warning = false} = {}) {
         const field = frm.fields_dict.ward_action_panel;
         if (!field) return;
-        frm.toggle_display("ward_action_panel", Boolean(actions.length));
-        if (!actions.length) return;
-        const e = frappe.utils.escape_html;
-        field.$wrapper.html(`<div class="ward-inline-actions"><div class="ward-inline-actions-copy"><strong>Thao tác tiếp theo</strong>${description ? `<span>${e(description)}</span>` : ""}</div><div class="ward-inline-actions-buttons"></div></div>`);
+        frm.toggle_display("ward_action_panel", Boolean(actions.length || summary));
+        const actionPanel = actions.length ? `<div class="ward-inline-actions">
+            <div class="ward-inline-actions-copy"><strong>${escape(title)}</strong>
+            ${description ? `<span class="${warning ? "ward-action-warning" : ""}">${escape(description)}</span>` : ""}</div>
+            <div class="ward-inline-actions-buttons"></div>
+        </div>` : "";
+        field.$wrapper.html(summary + actionPanel);
         const $buttons = field.$wrapper.find(".ward-inline-actions-buttons");
         for (const action of actions) {
+            const disabled = () => typeof action.disabled === "function" ? action.disabled() : Boolean(action.disabled);
             const $button = $('<button type="button"></button>')
                 .addClass(`btn ${action.kind === "primary" ? "btn-primary" : action.kind === "danger" ? "btn-danger" : "btn-default"}`)
-                .text(action.label).prop("disabled", Boolean(action.disabled))
+                .text(action.label).prop("disabled", disabled())
                 .appendTo($buttons);
             $button.on("click", async () => {
                 $button.prop("disabled", true);
-                try { await action.onClick(); } finally { $button.prop("disabled", Boolean(action.disabled)); }
+                try { await action.onClick(); } finally { $button.prop("disabled", disabled()); }
             });
         }
     }
 
-    window.wardUI = {label, reason, displayValue, escape, journey, metric, status, localizeForm, mountActions};
+    const workflowForms = new Set(["Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Approval Batch", "Disbursement"]);
+    window.wardUI = {label, ruleOperator, reason, displayValue, escape, overview, metric, status, localizeForm, mountActions};
     $(document).on("form-refresh.ward-ui", (_event, frm) => {
-        if (frm) localizeForm(frm);
+        if (!frm) return;
+        localizeForm(frm);
+        if (workflowForms.has(frm.doctype)) $(frm.wrapper).addClass("ward-form ward-grouped-form");
     });
 })();

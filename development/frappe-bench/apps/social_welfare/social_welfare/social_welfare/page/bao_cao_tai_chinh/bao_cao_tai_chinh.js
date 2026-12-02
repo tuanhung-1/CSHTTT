@@ -1,25 +1,84 @@
 frappe.pages["bao-cao-tai-chinh"].on_page_load = function (wrapper) {
-    const page = frappe.ui.make_app_page({ parent: wrapper, title: "Báo cáo tài chính an sinh", single_column: true });
+    const page = frappe.ui.make_app_page({parent: wrapper, title: "Báo cáo tài chính", single_column: true});
     const root = $('<div class="ward-finance"></div>').appendTo(page.main);
-    const escape = frappe.utils.escape_html;
-    const money = value => `${Number(value || 0).toLocaleString("vi-VN")} ₫`;
-    const label = (text, value, footnote) => `<article class="ward-finance-kpi"><span>${text}</span><strong>${money(value)}</strong><small>${footnote}</small></article>`;
+    const escape = wardUI.escape;
+    const number = value => Number(value || 0).toLocaleString("vi-VN");
+    const money = value => `${number(value)} ₫`;
+    const metric = (text, value, detail) => `<div><dt>${text}</dt><dd><strong>${money(value)}</strong><small>${detail}</small></dd></div>`;
+
+    function renderMonthly(rows) {
+        if (!rows.length) return '<p class="ward-finance-state">Chưa có khoản chi tiền được xác nhận.</p>';
+
+        const maximum = Math.max(1, ...rows.map(row => Number(row.amount)));
+        return `<div class="ward-finance-chart">${rows.map(row => {
+            const width = Math.min(100, Math.max(0, Number(row.amount || 0) / maximum * 100));
+            return `<div class="ward-finance-bar-row">
+                <span>${escape(row.month)}</span>
+                <span class="ward-finance-track" aria-hidden="true"><span style="width:${width}%"></span></span>
+                <strong class="ward-finance-number">${money(row.amount)}</strong>
+            </div>`;
+        }).join("")}</div>`;
+    }
+
+    function renderPrograms(rows) {
+        if (!rows.length) return '<p class="ward-finance-state">Chưa có đợt hỗ trợ được duyệt.</p>';
+
+        return `<div class="table-responsive">
+            <table class="table ward-finance-table">
+                <thead><tr>
+                    <th scope="col">Chương trình</th>
+                    <th scope="col" class="ward-finance-number">Đã duyệt</th>
+                    <th scope="col" class="ward-finance-number">Đã chi</th>
+                    <th scope="col" class="ward-finance-number">Chờ chi</th>
+                    <th scope="col" class="ward-finance-number">Số khoản đã chi</th>
+                </tr></thead>
+                <tbody>${rows.map(row => `<tr>
+                    <th scope="row">${escape(row.label)}</th>
+                    <td class="ward-finance-number">${money(row.approved)}</td>
+                    <td class="ward-finance-number">${money(row.paid)}</td>
+                    <td class="ward-finance-number">${money(row.pending)}</td>
+                    <td class="ward-finance-number">${number(row.paid_count)}</td>
+                </tr>`).join("")}</tbody>
+            </table>
+        </div>`;
+    }
+
+    let requestId = 0;
     wrapper.load_ward_finance = async () => {
-        root.html('<p class="ward-finance-empty">Đang tải số liệu…</p>');
+        const currentRequest = ++requestId;
+        root.html('<p class="ward-finance-state" role="status">Đang tải số liệu…</p>');
         try {
-            const { message: data } = await frappe.call("social_welfare.bulk.financial_report");
-            const maximum = Math.max(1, ...data.months.map(row => Number(row.amount)));
-            root.html(`<header class="ward-finance-hero"><span>BÁO CÁO AN SINH PHƯỜNG</span><h1>Tình hình chi hỗ trợ</h1><p>Số liệu từ các đợt đã được lãnh đạo phê duyệt. “Đã chi” chỉ tính khoản được cán bộ tài chính xác nhận.</p></header>
-                <section class="ward-finance-kpis">${label("Đã duyệt", data.totals.approved, "Tổng mức hỗ trợ tiền của đợt đã duyệt")}${label("Đã chi", data.totals.paid, `${data.totals.paid_count} khoản đã xác nhận`)}${label("Chờ chi", data.totals.pending, `${data.totals.pending_count} khoản đang chờ`)}</section>
-                <div class="ward-finance-grid"><section class="ward-finance-panel"><h2>Chi thực tế theo tháng</h2>${data.months.length ? `<div class="ward-finance-chart">${data.months.map(row => `<div class="ward-finance-bar-row"><span>${escape(row.month)}</span><div class="ward-finance-track"><div style="width:${Math.max(3, Number(row.amount) / maximum * 100)}%"></div></div><strong>${money(row.amount)}</strong></div>`).join("")}</div>` : '<p class="ward-finance-empty">Chưa có khoản chi tiền được xác nhận.</p>'}</section>
-                <section class="ward-finance-panel"><h2>Theo chương trình</h2>${data.programs.length ? `<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Chương trình</th><th>Đã duyệt</th><th>Đã chi</th><th>Chờ chi</th><th>Số khoản đã chi</th></tr></thead><tbody>${data.programs.map(row => `<tr><td>${escape(row.label)}</td><td>${money(row.approved)}</td><td>${money(row.paid)}</td><td>${money(row.pending)}</td><td>${row.paid_count}</td></tr>`).join("")}</tbody></table></div>` : '<p class="ward-finance-empty">Chưa có đợt hỗ trợ được duyệt.</p>'}</section></div>
+            const {message: data} = await frappe.call("social_welfare.bulk.financial_report");
+            if (currentRequest !== requestId) return;
+
+            root.html(`
+                <header class="ward-finance-heading">
+                    <p class="ward-finance-app-name">An sinh xã hội phường</p>
+                    <h1>Báo cáo tài chính</h1>
+                    <p>Theo dõi kinh phí đã duyệt, đã chi và đang chờ chi của các chương trình hỗ trợ.</p>
+                </header>
+                <dl class="ward-finance-metrics" aria-label="Tổng hợp kinh phí">
+                    ${metric("Đã duyệt", data.totals.approved, "Hỗ trợ tiền của các đợt đã duyệt")}
+                    ${metric("Đã chi", data.totals.paid, `${number(data.totals.paid_count)} khoản đã xác nhận`)}
+                    ${metric("Chờ chi", data.totals.pending, `${number(data.totals.pending_count)} khoản đang chờ`)}
+                </dl>
+                <section class="ward-finance-panel" aria-labelledby="ward-finance-program-title">
+                    <h2 id="ward-finance-program-title">Theo chương trình</h2>
+                    ${renderPrograms(data.programs)}
+                </section>
+                <section class="ward-finance-panel" aria-labelledby="ward-finance-month-title">
+                    <h2 id="ward-finance-month-title">Chi thực tế theo tháng</h2>
+                    ${renderMonthly(data.months)}
+                </section>
                 <p class="ward-finance-note">${escape(data.legacy_note)} Hỗ trợ hiện vật được đếm theo số khoản, không cộng vào tổng tiền.</p>`);
         } catch (error) {
-            root.html('<p class="ward-finance-empty">Không tải được báo cáo. Hãy kiểm tra quyền hoặc kết nối và chọn Làm mới.</p>');
+            if (currentRequest !== requestId) return;
+            root.html('<p class="ward-finance-state" role="alert">Không tải được báo cáo. Hãy kiểm tra quyền hoặc kết nối và chọn Làm mới.</p>');
         }
     };
     page.add_inner_button("Làm mới", wrapper.load_ward_finance);
 };
+
 frappe.pages["bao-cao-tai-chinh"].on_page_show = wrapper => {
     frappe.app.sidebar?.show_sidebar_for_module("Social Welfare");
     wrapper.load_ward_finance?.();

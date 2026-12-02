@@ -7,19 +7,20 @@
  "field_order": [
   "ward_action_panel",
   "identity_section",
-  "household_code",
   "head_name",
-  "head_citizen",
+  "household_code",
   "identity_column",
   "residential_group",
   "address",
-  "is_archived",
   "verification_section",
+  "head_citizen",
   "member_count",
-  "average_income",
   "verification_column",
+  "average_income",
   "assigned_verifier",
   "poverty_status",
+  "record_status_section",
+  "is_archived",
   "classification_section",
   "classification_history",
   "target_group_section",
@@ -120,7 +121,7 @@
   {"fieldname": "target_group_history", "label": "Lịch sử nhóm", "fieldtype": "HTML"},
   {
    "fieldname": "identity_section",
-   "label": "Thông tin hộ gia đình",
+   "label": "Thông tin hộ và nơi cư trú",
    "fieldtype": "Section Break"
   },
   {
@@ -130,13 +131,18 @@
   },
   {
    "fieldname": "verification_section",
-   "label": "Thành viên và phân công",
+   "label": "Thành viên và xác minh",
    "fieldtype": "Section Break"
   },
   {
    "fieldname": "verification_column",
    "label": "",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "record_status_section",
+   "label": "Trạng thái hồ sơ",
+   "fieldtype": "Section Break"
   }
  ],
  "index_web_pages_for_search": 1,

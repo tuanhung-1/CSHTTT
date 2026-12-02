@@ -11,20 +11,25 @@ function render_ward_batch_summary(frm) {
         APPROVED: "Đợt đã được phê duyệt. Các khoản chi đang chờ cán bộ tài chính xác nhận.",
         REJECTED: "Đợt đã bị từ chối. Xem ý kiến quyết định bên dưới.",
     };
-    frm.fields_dict.ward_flow_panel.$wrapper.html(wardUI.journey({
-        active, eyebrow: "ĐỢT TRÌNH DUYỆT", title: frm.is_new() ? "Đợt trình mới" : frm.doc.name,
+    frm.fields_dict.ward_flow_panel.$wrapper.html(wardUI.overview({
+        active, eyebrow: "Đợt trình duyệt", title: frm.is_new() ? "Đợt trình mới" : frm.doc.name,
+        statusValue: frm.doc.status || "DRAFT",
         description: descriptions[frm.doc.status] || "Kiểm tra thông tin của đợt trình.",
-        meta: [{label: "Chương trình", value: frm.doc.support_program || "Chưa chọn"}, {label: "Lần rà soát", value: frm.doc.eligibility_run || "Chưa chọn"}, {label: "Trạng thái", value: wardUI.label(frm.doc.status || "DRAFT")}],
-    }));
+        meta: [
+            {label: "Chương trình", value: frm.doc.support_program || "Chưa chọn"},
+            {label: "Lần rà soát", value: frm.doc.eligibility_run || "Chưa chọn"},
+            ...(frm.doc.submitted_by ? [{label: "Cán bộ trình", value: frm.doc.submitted_by}] : []),
+        ],
+    }) + `<div class="ward-summary-grid">
+        ${wardUI.metric("Đối tượng đề xuất", chosen.length)}
+        ${wardUI.metric("Đã loại khỏi đợt", removed.length)}
+        ${wardUI.metric("Tổng tiền đề xuất", `${amount.toLocaleString("vi-VN")} ₫`)}
+    </div>`);
     const note = frm.doc.decision_note ? `<div class="ward-decision-note"><strong>Ý kiến của lãnh đạo</strong><p>${wardUI.escape(frm.doc.decision_note)}</p></div>` : "";
     const incomplete = removed.filter(item => !item.change_reason).length;
-    frm.fields_dict.ward_batch_summary.$wrapper.html(`<div class="ward-summary-grid ward-summary-grid-three">
-        ${wardUI.metric("Đối tượng đề xuất", chosen.length, "positive")}
-        ${wardUI.metric("Đã loại khỏi đợt", removed.length, "warning")}
-        ${wardUI.metric("Tổng tiền đề xuất", `${amount.toLocaleString("vi-VN")} ₫`)}
-    </div>${note}
+    frm.fields_dict.ward_batch_summary.$wrapper.html(`${note}
     ${incomplete ? `<p class="ward-help-note ward-help-warning">${incomplete} dòng đã loại chưa có lý do thay đổi. Hãy bổ sung trước khi lưu.</p>` : ""}
-    <p class="ward-help-note">Số liệu trên tính từ các dòng đang hiển thị; lưu đợt trước khi trình. Bấm mã <strong>Kết quả rà soát</strong> trong bảng để xem căn cứ từng đối tượng.</p>
+    <p class="ward-help-note">Mở mã <strong>Kết quả rà soát</strong> trong danh sách đề xuất để xem căn cứ của từng đối tượng.</p>
     <div class="ward-related"><div><strong>Căn cứ của đợt trình</strong><span>Mở lần rà soát để xem toàn bộ đối tượng và lý do xét.</span></div>
         ${frm.doc.eligibility_run ? '<button type="button" class="btn btn-default ward-open-source-run">Xem lần rà soát →</button>' : ""}</div>`);
     frm.fields_dict.ward_batch_summary.$wrapper.find(".ward-open-source-run").on("click", () => frappe.set_route("Form", "Eligibility Run", frm.doc.eligibility_run));
@@ -43,7 +48,6 @@ frappe.ui.form.on("Approval Batch", {
         }
         const officer = frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Officer");
         const leader = frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Manager");
-        frm.set_intro({DRAFT: "Cán bộ kiểm tra từng dòng, chỉnh mức hỗ trợ hoặc loại dòng có lý do, lưu rồi trình lãnh đạo.", SUBMITTED: "Đợt đã trình; lãnh đạo quyết định cả danh sách.", APPROVED: "Đợt đã duyệt; các khoản chi đang chờ tài chính xác nhận.", RETURNED: "Đợt bị trả lại; đưa về bản nháp để bổ sung.", REJECTED: "Đợt đã bị từ chối."}[frm.doc.status] || "", "blue");
         const actions = [];
         if (frm.doc.status === "DRAFT" && officer) actions.push({
             label: "Trình lãnh đạo", kind: "primary", onClick: async () => {
@@ -68,9 +72,11 @@ frappe.ui.form.on("Approval Batch", {
         }
         wardUI.mountActions(frm, actions, {
             DRAFT: "Kiểm tra danh sách và lưu mọi thay đổi trước khi trình.",
-            SUBMITTED: "Đọc danh sách và ý kiến trước khi quyết định.",
+            SUBMITTED: "Đối chiếu danh sách và kinh phí. Cần ghi ý kiến khi xác nhận quyết định.",
             RETURNED: "Đưa về nháp để bổ sung danh sách và trình lại.",
-        }[frm.doc.status]);
+        }[frm.doc.status], {
+            title: frm.doc.status === "SUBMITTED" ? "Quyết định cho cả đợt" : "Xử lý đợt trình",
+        });
     },
     items_add(frm) { render_ward_batch_summary(frm); },
     items_remove(frm) { render_ward_batch_summary(frm); },

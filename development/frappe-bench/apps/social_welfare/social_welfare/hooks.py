@@ -35,16 +35,21 @@ add_to_apps_screen = [
 # ------------------
 
 # include js, css files in header of desk.html
-app_include_css = "/assets/social_welfare/css/ward_session.css?v=20261109-p3"
+app_include_css = [
+	"/assets/social_welfare/css/ward_session.css?v=20261202-grouped-forms",
+	"/assets/social_welfare/css/ward_shell.css?v=20261202-home",
+]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
-	"/assets/social_welfare/js/ward_targets.js?v=20261109-p3",
-	"/assets/social_welfare/js/ward_ui.js?v=20261109-p3",
+	"/assets/social_welfare/js/ward_targets.js?v=20261202-records",
+	"/assets/social_welfare/js/ward_ui.js?v=20261202-grouped-forms",
+	"/assets/social_welfare/js/ward_records.js?v=20261202-grouped-forms",
+	"/assets/social_welfare/js/ward_shell.js?v=20261202-home",
 ]
 
 # include js, css files in header of web template
-web_include_css = "/assets/social_welfare/css/ward_login.css"
-web_include_js = "/assets/social_welfare/js/ward_login.js"
+web_include_css = "/assets/social_welfare/css/ward_login.css?v=20261203"
+web_include_js = "/assets/social_welfare/js/ward_login.js?v=20261203"
 
 # include custom scss in every website theme (without file extension ".scss")
 # website_theme_scss = "social_welfare/public/scss/website"
@@ -58,7 +63,26 @@ web_include_js = "/assets/social_welfare/js/ward_login.js"
 
 # include js in doctype views
 # doctype_js = {"doctype" : "public/js/doctype.js"}
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
+doctype_list_js = {
+	doctype: "public/js/ward_list.js"
+	for doctype in (
+		"Household",
+		"Citizen",
+		"Household Classification",
+		"Target Group",
+		"Target Group Assignment",
+		"Support Program",
+		"Eligibility Run",
+		"Eligibility Result",
+		"Verification Case",
+		"Approval Batch",
+		"Disbursement",
+		"Policy",
+		"Policy Version",
+		"Policy Rule",
+		"Support Application",
+	)
+}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 

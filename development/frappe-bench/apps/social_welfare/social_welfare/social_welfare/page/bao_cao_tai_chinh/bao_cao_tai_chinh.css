@@ -1,14 +1,169 @@
-.ward-finance {max-width: 1280px; margin: auto; padding: 24px 10px 56px; color: #17324d;}
-.ward-finance-hero {padding: 32px; border-radius: 20px; background: linear-gradient(120deg,#102d48,#176c83); color: white;}
-.ward-finance-hero span {font-size: 11px; letter-spacing: .14em; font-weight: 700; opacity: .8;}
-.ward-finance-hero h1 {margin: 12px 0; font-size: 30px; color: white;}
-.ward-finance-hero p {max-width: 680px; margin: 0; opacity: .85;}
-.ward-finance-kpis {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin: 20px 0;}
-.ward-finance-kpi,.ward-finance-panel {background: white; border: 1px solid #dfe8ed; border-radius: 16px; box-shadow: 0 5px 24px rgba(15,55,81,.05);}
-.ward-finance-kpi {padding: 22px; display: flex; flex-direction: column; gap: 9px;}
-.ward-finance-kpi span {font-size: 13px; color: #667c8b;}.ward-finance-kpi strong {font-size: 27px;}.ward-finance-kpi small {color: #77909b;}
-.ward-finance-grid {display: grid; gap: 20px;}.ward-finance-panel {padding: 24px;}.ward-finance-panel h2 {font-size: 18px; margin: 0 0 22px;}
-.ward-finance-chart {display: grid; gap: 16px;}.ward-finance-bar-row {display: grid; grid-template-columns: 75px minmax(100px,1fr) 140px; align-items: center; gap: 14px; font-size: 13px;}
-.ward-finance-bar-row strong {text-align: right;}.ward-finance-track {height: 13px; background: #edf4f5; border-radius: 20px; overflow: hidden;}.ward-finance-track div {height: 100%; background: linear-gradient(90deg,#19a6a2,#176c83); border-radius: 20px;}
-.ward-finance-empty {color: #6f8490; padding: 16px 0;}.ward-finance-note {margin-top: 20px; font-size: 12px; color: #637b88;}
-@media(max-width: 760px) {.ward-finance-kpis {grid-template-columns: 1fr;}.ward-finance-bar-row {grid-template-columns: 60px minmax(80px,1fr) 100px; gap: 7px;}.ward-finance-kpi strong {font-size: 24px;}}
+.ward-finance {
+    display: grid;
+    gap: 18px;
+    width: min(100%, 1440px);
+    margin: 0 auto;
+    padding: clamp(18px, 3vw, 40px);
+    color: var(--ward-ink);
+}
+
+.ward-finance-heading p,
+.ward-finance-note {
+    margin: 0;
+    color: var(--ward-muted);
+}
+
+.ward-finance-heading {
+    padding: 14px 18px;
+    border: 1px solid var(--ward-border);
+    border-radius: 12px;
+    background: linear-gradient(112deg, var(--ward-accent-soft), var(--ward-surface) 78%);
+}
+
+.ward-finance-heading .ward-finance-app-name {
+    font-size: 13px;
+}
+
+.ward-finance-heading h1 {
+    margin: 7px 0;
+    color: var(--ward-ink);
+    font-size: clamp(27px, 3.25vw, 44px);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -.035em;
+}
+
+.ward-finance-metrics,
+.ward-finance-panel {
+    min-width: 0;
+    margin: 0;
+    border: 1px solid var(--ward-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--ward-surface);
+}
+
+.ward-finance-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 1px;
+    background: var(--ward-border);
+}
+
+.ward-finance-metrics > div {
+    padding: 14px 18px;
+    background: var(--ward-surface);
+}
+
+.ward-finance-metrics dt {
+    color: var(--ward-muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.ward-finance-metrics dd {
+    margin: 4px 0 0;
+}
+
+.ward-finance-metrics dd strong {
+    display: block;
+    font-size: clamp(20px, 2vw, 28px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ward-finance-metrics dd small,
+.ward-finance-note {
+    color: var(--ward-muted);
+    font-size: 12px;
+}
+
+.ward-finance-panel h2 {
+    margin: 0;
+    padding: 14px 18px;
+    color: var(--ward-ink);
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.ward-finance-table {
+    width: 100%;
+    min-width: 530px;
+    margin: 0;
+}
+
+.ward-finance-table :is(th, td) {
+    padding: 10px 14px;
+    border-color: var(--ward-border);
+    font-size: 13px;
+}
+
+.ward-finance-table thead {
+    color: var(--ward-muted);
+    background: var(--ward-background);
+}
+
+.ward-finance-number {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ward-finance-chart {
+    display: grid;
+    gap: 12px;
+    padding: 0 18px 16px;
+}
+
+.ward-finance-bar-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.ward-finance-track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--ward-background);
+}
+
+.ward-finance-track > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ward-accent);
+}
+
+.ward-finance :is(.ward-finance-metrics > div, .ward-finance-table tbody :is(th, td), .ward-finance-bar-row, .ward-finance-track) {
+    transition: background-color var(--ward-hover-duration) ease;
+}
+
+.ward-finance-metrics > div:hover,
+.ward-finance-table tbody > tr:hover > :is(th, td),
+.ward-finance-bar-row:hover {
+    background-color: var(--ward-accent-soft);
+}
+
+.ward-finance-bar-row:hover .ward-finance-track {
+    background-color: var(--ward-border);
+}
+
+.ward-finance-state {
+    margin: 0;
+    padding: 12px 18px;
+    color: var(--ward-muted);
+}
+
+@media (max-width: 440px) {
+    .ward-finance-bar-row {
+        grid-template-columns: 1fr auto;
+        gap: 5px;
+    }
+
+    .ward-finance-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}

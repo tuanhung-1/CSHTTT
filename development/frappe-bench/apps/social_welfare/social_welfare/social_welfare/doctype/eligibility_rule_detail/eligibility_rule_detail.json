@@ -1,7 +1,22 @@
 {
  "doctype": "DocType", "name": "Eligibility Rule Detail", "module": "Social Welfare", "istable": 1,
- "field_order": ["rule_code", "rule_name", "actual_value", "expected_value", "evaluation", "reason"],
+ "field_order": [
+  "detail_identity_section",
+  "rule_code",
+  "detail_name_column",
+  "rule_name",
+  "detail_comparison_section",
+  "actual_value",
+  "expected_value",
+  "detail_result_column",
+  "evaluation",
+  "reason"
+ ],
  "fields": [
+  {"fieldname": "detail_identity_section", "label": "Điều kiện xét duyệt", "fieldtype": "Section Break"},
+  {"fieldname": "detail_name_column", "fieldtype": "Column Break"},
+  {"fieldname": "detail_comparison_section", "label": "Đối chiếu và kết quả", "fieldtype": "Section Break"},
+  {"fieldname": "detail_result_column", "fieldtype": "Column Break"},
   {"fieldname": "rule_code", "label": "Mã điều kiện", "fieldtype": "Data", "reqd": 1, "in_list_view": 1},
   {"fieldname": "rule_name", "label": "Tên điều kiện", "fieldtype": "Data", "reqd": 1, "in_list_view": 1},
   {"fieldname": "actual_value", "label": "Giá trị thực tế", "fieldtype": "Small Text"},

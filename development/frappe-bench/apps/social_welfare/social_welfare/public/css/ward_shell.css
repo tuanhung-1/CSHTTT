@@ -1,0 +1,221 @@
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap");
+
+.ward-shell-header {
+    display: none;
+}
+
+body.ward-desk {
+    --ward-accent: #2449a8;
+    --ward-on-accent: #fff;
+    --ward-accent-soft: #ebf0fc;
+    --ward-surface: #fff;
+    --ward-background: #f5f6f8;
+    --ward-ink: #18212f;
+    --ward-muted: #4b5563;
+    --ward-border: #e1e5eb;
+    --ward-font: "Be Vietnam Pro", "Segoe UI", sans-serif;
+    --ward-header-height: 64px;
+    --ward-content-height: calc(100vh - var(--ward-header-height));
+    --ward-content-height: calc(100dvh - var(--ward-header-height));
+    --btn-primary: var(--ward-accent);
+    --bg-color: var(--ward-background);
+    --card-bg: var(--ward-surface);
+    --control-bg: var(--ward-background);
+    --border-color: var(--ward-border);
+    --table-border-color: var(--ward-border);
+    --text-color: var(--ward-ink);
+    --text-muted: var(--ward-muted);
+    --sidebar-hover-color: var(--ward-background);
+    --sidebar-active-color: var(--ward-accent-soft);
+    --sidebar-border-color: var(--ward-border);
+
+    background: var(--ward-background);
+    font-family: var(--ward-font);
+}
+
+[data-theme="dark"] body.ward-desk {
+    --ward-accent: #adc2ff;
+    --ward-on-accent: #121b34;
+    --ward-accent-soft: #253457;
+    --ward-surface: #1e2531;
+    --ward-background: #171c25;
+    --ward-ink: #f0f3f8;
+    --ward-muted: #bbc4d3;
+    --ward-border: #374152;
+}
+
+.ward-desk .ward-shell-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--ward-header-height);
+    padding: 0 clamp(12px, 2vw, 24px);
+    background: var(--ward-surface);
+    color: var(--ward-ink);
+    border-bottom: 1px solid var(--ward-border);
+}
+
+.ward-shell-brand,
+.ward-shell-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ward-shell-brand strong {
+    font-size: 16px;
+    line-height: 1.25;
+}
+
+.ward-shell-mark,
+.ward-shell-avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+}
+
+.ward-shell-mark {
+    border-radius: 9px;
+    color: var(--ward-on-accent);
+    background: var(--ward-accent);
+    --icon-stroke: currentColor;
+}
+
+.ward-shell-user {
+    max-width: 46%;
+    color: var(--ward-muted);
+    font-size: 13px;
+}
+
+.ward-shell-avatar {
+    border-radius: 50%;
+    color: var(--ward-accent);
+    background: var(--ward-accent-soft);
+    font-weight: 700;
+}
+
+.ward-shell-role {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Use the flex items' margins because Desk forces zero padding on body. */
+body.ward-desk > :is(.main-section, .body-sidebar-container) {
+    margin-block-start: var(--ward-header-height);
+}
+
+body.ward-desk > .main-section,
+.ward-desk > .body-sidebar-container .body-sidebar-placeholder {
+    height: var(--ward-content-height);
+}
+
+.ward-desk > .main-section {
+    min-width: 0;
+}
+
+.ward-desk > .body-sidebar-container {
+    position: relative;
+}
+
+.ward-desk > .body-sidebar-container.expanded .body-sidebar {
+    inset-block-start: 0;
+    inset-inline-start: 0;
+}
+
+.ward-desk > .body-sidebar-container .body-sidebar[data-title="Social Welfare" i] {
+    height: var(--ward-content-height);
+    color: var(--ward-ink);
+    background: var(--ward-surface);
+}
+
+.ward-desk .body-sidebar[data-title="Social Welfare" i] .sidebar-items .item-anchor {
+    height: auto;
+    min-height: 36px;
+}
+
+.ward-desk .body-sidebar[data-title="Social Welfare" i] .sidebar-items .section-break {
+    color: var(--ward-muted);
+    font-weight: 700;
+}
+
+.ward-desk .body-sidebar-container.expanded .body-sidebar[data-title="Social Welfare" i] .section-break .sidebar-item-label {
+    white-space: normal;
+    line-height: 1.35;
+}
+
+.ward-desk .body-sidebar[data-title="Social Welfare" i] .sidebar-items .active-sidebar {
+    box-shadow: none;
+}
+
+.ward-desk .body-sidebar[data-title="Social Welfare" i] .sidebar-items .active-sidebar .item-anchor,
+.ward-desk .body-sidebar[data-title="Social Welfare" i] .sidebar-items .active-sidebar .sidebar-item-icon {
+    color: var(--ward-accent) !important;
+    font-weight: 700;
+}
+
+:is(
+    .ward-desk[data-ward-home-page="an-sinh-xa-hoi"] .sidebar-items .item-anchor[href="/desk/an-sinh-xa-hoi"],
+    .ward-desk[data-ward-home-page="bao-cao-tai-chinh"] .sidebar-items .item-anchor[href="/desk/bao-cao-tai-chinh"]
+) {
+    border-radius: 8px;
+    color: var(--ward-accent);
+    background: var(--sidebar-active-color);
+    font-weight: 700;
+}
+
+.ward-desk #body > .page-container {
+    background: var(--ward-background);
+}
+
+.ward-desk #body .page-head {
+    border-color: var(--ward-border);
+    background: var(--ward-surface);
+}
+
+.ward-desk .ward-status.ward-tone-neutral {
+    background: var(--ward-background);
+    color: var(--ward-muted);
+}
+
+.ward-desk :is(.ward-shell-header, .body-sidebar, .page-container) :is(button, a):focus-visible {
+    outline: 2px solid var(--ward-accent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 767.98px) {
+    .ward-desk > .body-sidebar-container.expanded .body-sidebar[data-title="Social Welfare" i],
+    .ward-desk > .body-sidebar-container.expanded > .overlay {
+        height: var(--ward-content-height) !important;
+    }
+
+    .ward-desk > .body-sidebar-container.expanded > .overlay {
+        inset-block-start: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    body.ward-desk {
+        --ward-header-height: 56px;
+    }
+
+    .ward-shell-brand strong {
+        font-size: 14px;
+    }
+
+    .ward-shell-user {
+        gap: 5px;
+        font-size: 12px;
+    }
+
+    .ward-shell-avatar {
+        display: none;
+    }
+}
