@@ -1,0 +1,13 @@
+{
+ "doctype": "Page",
+ "name": "phan-nhom-doi-tuong",
+ "page_name": "phan-nhom-doi-tuong",
+ "title": "Phân nhóm đối tượng",
+ "module": "Social Welfare",
+ "standard": "Yes",
+ "roles": [
+  {"role": "Social Welfare Officer"},
+  {"role": "Social Welfare Reviewer"},
+  {"role": "Social Welfare Manager"}
+ ]
+}

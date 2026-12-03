@@ -8,6 +8,7 @@ from frappe.utils import now_datetime
 
 from social_welfare.bulk import confirm_disbursement, create_batch, decide_batch, financial_report, submit_batch
 from social_welfare.eligibility import screen_program
+from social_welfare.social_welfare.doctype.target_group_assignment.target_group_assignment import ensure_verified_assignment
 
 
 class TestBulkFlow(unittest.TestCase):
@@ -18,8 +19,8 @@ class TestBulkFlow(unittest.TestCase):
 		self.suffix = uuid4().hex[:8]
 
 	def test_citizen_group_to_payment_and_report(self):
-		household = frappe.get_doc({"doctype": "Household", "head_name": "Nguyễn Văn Mẫu"}).insert()
-		citizen = frappe.get_doc({"doctype": "Citizen", "full_name": "Trần Thị Mẫu", "relationship": "Other", "household": household.name}).insert()
+		household = frappe.get_doc({"doctype": "Household", "head_name": "Nguyễn Văn Mẫu", "average_income": 1_500_000}).insert()
+		citizen = frappe.get_doc({"doctype": "Citizen", "full_name": "Trần Thị Mẫu", "relationship": "Other", "relationship_detail": "Cháu", "household": household.name}).insert()
 		verification = frappe.get_doc({
 			"doctype": "Verification Case", "beneficiary_type": "Citizen", "citizen": citizen.name,
 			"question_type": "TARGET_GROUP", "target_group": "DISABILITY", "fact_date": "2026-06-01",
@@ -35,8 +36,8 @@ class TestBulkFlow(unittest.TestCase):
 			verification.insert(ignore_permissions=True)
 		finally:
 			frappe.flags.social_welfare_verification_action = previous_action
-		frappe.get_doc({"doctype": "Target Group Assignment", "target_group": "DISABILITY", "citizen": citizen.name,
-			"verification_case": verification.name, "valid_from": "2026-01-01", "valid_to": "2026-12-31"}).insert()
+		assignment = ensure_verified_assignment(verification)
+		verification.db_set("result_assignment", assignment, update_modified=False)
 		policy = frappe.get_doc({"doctype": "Policy", "policy_code": "TP-" + self.suffix, "policy_name": "Chính sách kiểm thử", "policy_type": "Citizen", "is_active": 1}).insert()
 		version = frappe.get_doc({"doctype": "Policy Version", "policy": policy.name, "version_number": "1", "effective_from": "2026-01-01", "effective_to": "2026-12-31", "legal_reference": "Quyết định kiểm thử", "status": "DRAFT"}).insert()
 		frappe.get_doc({"doctype": "Policy Rule", "policy_version": version.name, "rule_code": "GROUP", "rule_name": "Có nhóm khuyết tật", "condition_type": "TARGET_GROUP", "operator": "IN", "expected_value": "DISABILITY", "is_required": 1}).insert()

@@ -34,6 +34,8 @@
   {"fieldname": "classification_notes_column", "fieldtype": "Column Break"},
   {"fieldname": "classification_status_section", "label": "Trạng thái hiệu lực", "fieldtype": "Section Break"},
   {"fieldname": "classification_audit_column", "fieldtype": "Column Break"},
+  {"fieldname": "verification_case", "label": "Hồ sơ xác minh phân loại", "fieldtype": "Link", "options": "Verification Case", "read_only": 1, "depends_on": "eval:!!doc.verification_case"},
+  {"fieldname": "classification_standard", "label": "Bộ chuẩn đã đối chiếu", "fieldtype": "Data", "read_only": 1, "depends_on": "eval:!!doc.verification_case"},
   {
    "fieldname": "household",
    "label": "Hộ gia đình",
@@ -128,6 +130,8 @@
   "household",
   "classification",
   "period",
+  "verification_case",
+  "classification_standard",
   "classification_dates_column",
   "valid_from",
   "valid_to",

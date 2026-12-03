@@ -35,10 +35,18 @@ frappe.ui.form.on("Eligibility Result", {
                         options: [{value: "TARGET_GROUP", label: "Nhóm đối tượng"}, {value: "RESIDENCY", label: "Địa bàn cư trú"},
                             {value: "CLASSIFICATION", label: "Phân loại hộ"}, {value: "OTHER", label: "Thông tin khác"}]},
                     {fieldname: "verification_group_column", fieldtype: "Column Break"},
-                    {fieldname: "target_group", label: "Nhóm đối tượng (nếu xác minh nhóm)", fieldtype: "Link", options: "Target Group"},
+                    {fieldname: "target_group", label: "Nhóm đối tượng", fieldtype: "Link", options: "Target Group",
+                        only_select: 1, get_query: () => wardUI.targetGroupQuery(frm.doc.beneficiary_type),
+                        depends_on: "eval:doc.question_type === 'TARGET_GROUP'",
+                        mandatory_depends_on: "eval:doc.question_type === 'TARGET_GROUP'"},
                     {fieldname: "verification_request_section", label: "Yêu cầu đối chiếu", fieldtype: "Section Break"},
                     {fieldname: "request_note", label: "Vấn đề cần đối chiếu", fieldtype: "Small Text", reqd: 1},
-                ], primary_action_label: "Gửi cho người xác minh", primary_action: async values => {
+                ], primary_action_label: "Gửi vào hàng đợi", primary_action: async values => {
+                    if (values.question_type === "CLASSIFICATION") {
+                        dialog.hide();
+                        await wardClassification.show({eligibilityResult: frm.doc.name, requestNote: values.request_note});
+                        return;
+                    }
                     const {message: name} = await frappe.call({method: "social_welfare.verification.create_verification_request",
                         args: {eligibility_result: frm.doc.name, ...values}, freeze: true});
                     dialog.hide();
@@ -47,7 +55,7 @@ frappe.ui.form.on("Eligibility Result", {
                 dialog.$wrapper.addClass("ward-grouped-dialog");
                 dialog.show();
             },
-        }] : [], "Hộ cần được giao cho Người xác minh trước khi gửi yêu cầu; kết quả cũ được giữ nguyên.");
+        }] : [], "Yêu cầu được đưa vào hàng đợi chung để Người xác minh nhận. Bạn có thể rà soát lại sau khi có kết luận.");
         const $history = frm.fields_dict.ward_verification_history.$wrapper;
         const resultName = frm.doc.name;
         $history.html('<p class="ward-help-note">Đang tải hồ sơ xác minh…</p>');

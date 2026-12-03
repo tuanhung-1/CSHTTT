@@ -6,6 +6,8 @@ This function creates demo records only. It does not run screening or approval.
 import frappe
 from frappe.utils import now_datetime
 
+from social_welfare.social_welfare.doctype.target_group_assignment.target_group_assignment import ensure_verified_assignment
+
 
 PROGRAM_CODE = "TEST-TT-HH-2026"
 POLICY_CODE = "TEST-CS-TT-HH-2026"
@@ -66,6 +68,7 @@ def seed_household_disaster_demo():
 			"doctype": "Target Group", "group_code": GROUP_CODE,
 			"group_name": "TEST Hộ chịu ảnh hưởng thiên tai",
 			"description": "Nhóm dữ liệu giả lập để thử chương trình; không xác nhận thiệt hại thật.",
+			"beneficiary_type": "Household",
 			"is_active": 1,
 		}).insert()
 		created["target_group"] = True
@@ -106,6 +109,7 @@ def seed_household_disaster_demo():
 			frappe.get_doc({
 				"doctype": "Household", "household_code": code,
 				"head_name": head, "residential_group": area, "address": address,
+				"average_income": 1_500_000,
 			}).insert()
 			created["households"].append(code)
 		citizen_code = f"TEST-CT-TT-{index:02d}"
@@ -120,12 +124,10 @@ def seed_household_disaster_demo():
 			"valid_from": START, "valid_to": valid_to,
 		}):
 			verification_case = ensure_verified_group(code, target_group, valid_to)
-			assignment = frappe.get_doc({
-				"doctype": "Target Group Assignment", "household": code,
-				"target_group": target_group, "verification_case": verification_case,
-				"valid_from": START, "valid_to": valid_to,
-			}).insert()
-			created["assignments"].append(assignment.name)
+			verification = frappe.get_doc("Verification Case", verification_case)
+			assignment = ensure_verified_assignment(verification)
+			verification.db_set("result_assignment", assignment, update_modified=False)
+			created["assignments"].append(assignment)
 	if not frappe.db.exists("Support Program", PROGRAM_CODE):
 		frappe.get_doc({
 			"doctype": "Support Program", "code": PROGRAM_CODE,

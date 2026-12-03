@@ -1,0 +1,25 @@
+{
+ "doctype": "DocType",
+ "name": "Residential Group",
+ "module": "Social Welfare",
+ "autoname": "field:group_code",
+ "naming_rule": "By fieldname",
+ "allow_rename": 0,
+ "track_changes": 1,
+ "title_field": "group_name",
+ "show_title_field_in_link": 1,
+ "sort_field": "group_name",
+ "sort_order": "ASC",
+ "field_order": ["group_code", "group_name", "is_active"],
+ "fields": [
+  {"fieldname": "group_code", "label": "Mã tổ dân phố", "fieldtype": "Data", "reqd": 1, "unique": 1, "in_list_view": 1, "read_only_depends_on": "eval:!doc.__islocal"},
+  {"fieldname": "group_name", "label": "Tên tổ dân phố", "fieldtype": "Data", "reqd": 1, "unique": 1, "in_list_view": 1},
+  {"fieldname": "is_active", "label": "Đang áp dụng", "fieldtype": "Check", "default": "1", "in_list_view": 1, "in_standard_filter": 1}
+ ],
+ "permissions": [
+  {"role": "Social Welfare Officer", "read": 1},
+  {"role": "Social Welfare Reviewer", "read": 1},
+  {"role": "Social Welfare Manager", "read": 1, "report": 1, "create": 1, "write": 1, "delete": 1},
+  {"role": "Social Welfare Finance", "read": 1}
+ ]
+}

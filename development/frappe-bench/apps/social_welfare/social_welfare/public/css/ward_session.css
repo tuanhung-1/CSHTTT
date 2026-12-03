@@ -42,6 +42,28 @@ body:is(
 .ward-status.ward-tone-negative{background:#fbe6e1;color:#9a4034}
 .ward-target-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 
+.ward-classification-indicators {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ward-classification-indicators label {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 5px;
+    margin: 0;
+}
+
+.ward-assignment-search .form-control {
+    width: min(100%, 250px);
+}
+
+.ward-assignment-pager {
+    margin-top: 12px;
+}
+
 .ward-form .ward-journey,
 .ward-form .ward-inline-actions,
 .ward-form .ward-related,
@@ -342,9 +364,16 @@ body:is(
 }
 
 .ward-form .ward-results-table .btn {
-    color: var(--ward-accent);
     min-height: 32px;
     white-space: nowrap;
+}
+
+.ward-form .ward-results-table .btn-default {
+    color: var(--ward-accent);
+}
+
+.ward-form .ward-results-table .btn-primary {
+    color: var(--ward-on-accent, var(--neutral));
 }
 
 .ward-form :is(.ward-results-footer, .ward-help-note, .ward-empty) {
@@ -432,7 +461,7 @@ body:is(
     color: var(--ward-accent);
 }
 
-.ward-form :is(.ward-inline-actions-buttons, .ward-target-actions) .btn-primary:not(
+.ward-form :is(.ward-inline-actions-buttons, .ward-results-table, .ward-target-actions) .btn-primary:not(
     :disabled, .disabled, [aria-disabled="true"]
 ):is(:hover, :focus-visible),
 .ward-grouped-form .page-actions .btn-primary:not(:disabled, .disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {

@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate
+from social_welfare.social_welfare.doctype.target_group.target_group import validate_target_group_type
 
 
 class SupportProgram(Document):
@@ -34,8 +35,10 @@ class SupportProgram(Document):
 			frappe.throw("Chương trình phải chọn đối tượng Hộ gia đình hoặc Công dân.")
 		if self.beneficiary_type == "Citizen" and not self.target_group_ref:
 			frappe.throw("Chương trình cho công dân cần chọn Nhóm đối tượng chính sách.")
-		if self.target_group_ref and not frappe.db.get_value("Target Group", self.target_group_ref, "is_active"):
-			frappe.throw("Nhóm đối tượng đã ngừng áp dụng.")
+		if self.target_group_ref and (
+			self.has_value_changed("target_group_ref") or self.has_value_changed("beneficiary_type")
+		):
+			validate_target_group_type(self.target_group_ref, self.beneficiary_type)
 		if self.policy_version:
 			version = frappe.db.get_value("Policy Version", self.policy_version, ["policy", "status"], as_dict=True)
 			policy_type = frappe.db.get_value("Policy", version.policy, "policy_type") if version else None

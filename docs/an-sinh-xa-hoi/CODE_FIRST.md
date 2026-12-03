@@ -22,7 +22,7 @@ Không tự tạo/sửa bảng bằng SQL. Nếu dùng giao diện developer c�
 
 Schema được Frappe đồng bộ từ JSON; chỉ viết patch khi cần chuyển đổi dữ liệu hoặc xử lý nâng cấp đặc biệt. Patch sau schema đặt trong `[post_model_sync]` của `patches.txt`.
 
-Đợt hiện tại có patch `social_welfare.patches.v0_1.migrate_legacy_classifications`: giữ phân loại cũ dưới dạng chưa rõ kỳ hiệu lực. Frappe ghi `Patch Log` để không chạy lại patch đã thành công. Trên site mới, hook cài đặt thực hiện phần khởi tạo cần thiết.
+Các patch đã đăng ký gồm chuyển lịch sử phân loại cũ, cập nhật đối tượng chương trình, nạp danh mục tổ và nhóm, chuyển hồ sơ xác minh sang hàng đợi. Xem danh sách trong [patches.txt](../../development/frappe-bench/apps/social_welfare/social_welfare/patches.txt). Frappe ghi `Patch Log` sau khi từng patch thành công. Trên site mới, hook cài đặt thực hiện phần khởi tạo cần thiết.
 
 ## 3. Việc của người nhận code
 
@@ -52,7 +52,7 @@ Mở `http://development.localhost:8000/desk/an-sinh-xa-hoi`, refresh bằng **C
 
 ## 4. Dữ liệu riêng của mỗi máy
 
-Mỗi người tự tạo user, gán role, phân công hộ và nhập dữ liệu nghiệp vụ. Migration tạo/cập nhật cấu trúc và cấu hình app; không sao chép tài khoản, mật khẩu hoặc dữ liệu từ máy người viết code.
+Mỗi người tự tạo user, gán role và nhập dữ liệu nghiệp vụ. Để demo hồ sơ đơn lẻ, chọn **Người xác minh hồ sơ đơn lẻ** trên hộ đã lưu. Yêu cầu xác minh nhóm hoặc phân loại được Reviewer nhận từ hàng đợi chung. Migration đồng bộ schema, cấu hình và danh mục khởi tạo. Dữ liệu nghiệp vụ và tài khoản vẫn thuộc từng site.
 
 Migrate không tạo site mới hoặc tự cài app chưa có. Nếu thiếu site/app, cần chuẩn bị môi trường, tạo site bằng Bench và cài app trước. Không clone repo này bằng `bench get-app` như một app độc lập: source app nằm trong monorepo tại `development/frappe-bench/apps/social_welfare/`.
 

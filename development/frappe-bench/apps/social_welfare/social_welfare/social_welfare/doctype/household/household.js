@@ -3,6 +3,7 @@
 
 frappe.ui.form.on("Household", {
 	setup(frm) {
+		frm.set_query("residential_group_ref", () => ({filters: {is_active: 1}}));
 		frm.set_query("head_citizen", () => ({
 			filters: {
 				household: frm.is_new() ? "" : frm.doc.name,
@@ -14,7 +15,7 @@ frappe.ui.form.on("Household", {
 		window.wardTargets?.render(frm, "Household");
 		if (frm.is_new()) {
 			wardUI.mountActions(frm, []);
-			frm.set_intro("Bước 1/2: Nhập họ tên chủ hộ và lưu hồ sơ hộ. Chưa cần tạo hay chọn Công dân làm chủ hộ. Sau khi lưu, hãy chọn Thêm công dân vào hộ.", "blue");
+			frm.set_intro("Nhập họ tên chủ hộ và thu nhập bình quân rồi lưu hồ sơ hộ. Sau đó bạn có thể thêm công dân hoặc gửi yêu cầu xác minh nhóm cho hộ.", "blue");
 			frm.fields_dict.classification_history.$wrapper.html('<p class="text-muted">Lưu hồ sơ hộ trước khi thêm lịch sử phân loại.</p>');
 			return;
 		}
@@ -27,7 +28,7 @@ frappe.ui.form.on("Household", {
 			})});
 		}
 		if (frappe.model.can_create("Household Classification")) {
-			actions.push({label: "Thêm kỳ phân loại", kind: "secondary", onClick: () => frappe.new_doc("Household Classification", { household: frm.doc.name })});
+			actions.push({label: "Kiểm tra phân loại hộ", kind: "secondary", onClick: () => wardClassification.show({household: frm.doc.name})});
 		}
 		wardUI.mountActions(frm, actions, "Bổ sung thành viên và lịch sử phân loại cho hộ này.");
 		if (!frappe.model.can_read("Household Classification")) {
@@ -39,9 +40,23 @@ frappe.ui.form.on("Household", {
 			const e = frappe.utils.escape_html;
 			const labels = { "Poor Household": "Hộ nghèo", "Near-poor Household": "Hộ cận nghèo", Normal: "Không thuộc hộ nghèo/cận nghèo" };
 			const current = data.current;
+			const incomeUnconfirmed = !Number(frm.doc.average_income) && !Number(frm.doc.income_zero_confirmed);
+			const historyRows = data.history.map(row => {
+				const record = `<a href="/desk/household-classification/${encodeURIComponent(row.name)}">${e(row.period)}</a>`;
+				const source = row.verification_case ? `<br><a href="/desk/verification-case/${encodeURIComponent(row.verification_case)}">${e(row.verification_case)}</a>` : "";
+				const effective = row.is_legacy ? "Chưa xác định" : `${e(frappe.datetime.str_to_user(row.valid_from))} – ${e(frappe.datetime.str_to_user(row.valid_to))}`;
+				return `<tr><td>${record}${row.classification_standard ? `<br><small>${e(row.classification_standard)}</small>` : ""}
+					${row.is_legacy ? '<br><small class="text-warning">Cần rà soát dữ liệu cũ</small>' : ""}
+					${row.is_void ? '<br><small class="text-danger">Đã hủy hiệu lực</small>' : ""}</td>
+					<td>${e(labels[row.classification])}</td><td>${effective}</td>
+					<td>${e(row.basis || "")}${source}${row.is_void ? `<br><small>Lý do hủy: ${e(row.void_reason)}</small>` : ""}</td></tr>`;
+			}).join("");
 			frm.fields_dict.classification_history.$wrapper.html(`
+				${incomeUnconfirmed ? '<div class="alert alert-warning">Cần xác nhận thu nhập. Hãy nhập lại thu nhập hoặc xác nhận hộ không có thu nhập trước khi gửi xác minh phân loại.</div>' : ""}
 				<div class="alert ${current ? 'alert-info' : 'alert-warning'}">${current ? `Phân loại hiện tại: <strong>${e(labels[current.classification])}</strong> · ${e(current.period)}` : 'Chưa có phân loại còn hiệu lực hôm nay. Dữ liệu cũ chưa rõ kỳ không được dùng làm căn cứ hiện tại.'}</div>
-				${data.history.length ? `<div class="table-responsive ward-results"><table class="table ward-results-table"><thead><tr><th scope="col">Kỳ</th><th scope="col">Phân loại</th><th scope="col">Khoảng hiệu lực</th><th scope="col">Căn cứ</th></tr></thead><tbody>${data.history.map(row => `<tr><td><a href="/desk/household-classification/${encodeURIComponent(row.name)}">${e(row.period)}</a>${row.is_legacy ? '<br><small class="text-warning">Cần rà soát dữ liệu cũ</small>' : ''}${row.is_void ? '<br><small class="text-danger">Đã hủy hiệu lực</small>' : ''}</td><td>${e(labels[row.classification])}</td><td>${row.is_legacy ? 'Chưa xác định' : `${e(frappe.datetime.str_to_user(row.valid_from))} – ${e(frappe.datetime.str_to_user(row.valid_to))}`}</td><td>${e(row.basis || '')}${row.is_void ? `<br><small>Lý do hủy: ${e(row.void_reason)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">Chưa có lịch sử phân loại. Thêm kỳ mới với ngày hiệu lực và căn cứ đầy đủ.</p>'}`);
+				${historyRows ? `<div class="table-responsive ward-results"><table class="table ward-results-table">
+					<thead><tr><th scope="col">Kỳ</th><th scope="col">Phân loại</th><th scope="col">Khoảng hiệu lực</th><th scope="col">Căn cứ</th></tr></thead><tbody>${historyRows}</tbody></table></div>`
+					: '<p class="text-muted">Chưa có lịch sử phân loại. Dùng Kiểm tra phân loại hộ để bắt đầu.</p>'}`);
 		});
 	},
 });

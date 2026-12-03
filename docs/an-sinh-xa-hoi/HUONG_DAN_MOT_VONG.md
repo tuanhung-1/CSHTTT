@@ -2,6 +2,8 @@
 
 Tài liệu này dành cho người mới nhận source `social_welfare`. Dữ liệu bên dưới là **giả lập để thực hành**, không phải hồ sơ người dân thật. Hai máy dùng database riêng; tài khoản, mật khẩu và dữ liệu mẫu **không tự đi theo Git**. Cách cài và cập nhật app xem [CODE_FIRST.md](CODE_FIRST.md).
 
+Đây là kịch bản riêng cho **Hồ sơ hỗ trợ đơn lẻ**. Kịch bản [demo và test toàn bộ](HUONG_DAN_DEMO_VA_TEST_TOAN_BO.md) có thêm phân loại qua hàng đợi, rà soát hàng loạt, đợt trình, khoản chi và báo cáo.
+
 ## 0. Chuẩn bị tài khoản và site
 
 Bạn tự tạo bốn **System User** trên site của mình, bật tài khoản và gán mỗi người một role tương ứng:
@@ -24,16 +26,17 @@ Vào **Hộ gia đình → Thêm mới**. Hộ được tạo trước công dâ
 | Mã hộ gia đình | Để trống; hệ thống tự tạo |
 | Họ tên chủ hộ | `Nguyễn Văn An` |
 | Công dân làm chủ hộ | Để trống khi tạo hộ |
-| Tổ dân phố | `Tổ dân phố 1` |
+| Tổ dân phố | Chọn `Chơn Tâm 1` |
 | Địa chỉ | `12 Đường Hoa Sen, phường Minh An` |
 | Đã lưu trữ | Không chọn |
 | Số thành viên | Tự tính; ban đầu là `0` |
 | Thu nhập bình quân | `700000` |
-| Người được giao xác minh | Chọn **tài khoản Người xác minh do bạn tự tạo** |
 | Phân loại cũ (chưa rõ kỳ hiệu lực) | Trường ẩn/chỉ đọc; không nhập |
 | Lịch sử phân loại | Hệ thống hiển thị; chưa có ở bước này |
 
 Bấm **Lưu**. Ghi nhớ **mã hộ** được tạo; ở các bước sau, hãy chọn đúng hộ này. Kết quả mong đợi: hộ lưu thành công, số thành viên `0`, chưa có công dân làm chủ hộ.
+
+Mở lại hộ đã lưu, chọn tài khoản Reviewer trong trường **Người xác minh hồ sơ đơn lẻ** rồi lưu. Trường này dùng cho bước 6.
 
 ## 2. Thêm công dân vào hộ
 
@@ -71,11 +74,11 @@ Sau khi lưu, **Số thành viên = 2**. Một hộ chỉ được có một cô
 
 ## 3. Ghi kỳ phân loại hộ
 
-Mở hộ ở bước 1, bấm **Thêm kỳ phân loại**. Chương trình diện hộ nghèo ở bước 4 chỉ chấp nhận hồ sơ nếu phân loại phù hợp và còn hiệu lực vào **ngày hồ sơ**.
+Nếu đã có kỳ chính thức từ luồng **Kiểm tra phân loại hộ**, dùng lại kỳ đó. Để thử nhanh với một quyết định phân loại giả lập đã ban hành, vào **Lịch sử phân loại hộ → Thêm mới** rồi chọn hộ ở bước 1. Chương trình diện hộ nghèo ở bước 4 chỉ chấp nhận hồ sơ nếu phân loại còn hiệu lực vào **ngày hồ sơ**.
 
 | Trường trên form | Dữ liệu mẫu / cách điền |
 |---|---|
-| Hộ gia đình | Hộ Nguyễn Văn An; nút từ form hộ sẽ điền sẵn |
+| Hộ gia đình | Chọn hộ Nguyễn Văn An ở bước 1 |
 | Phân loại | `Poor Household` (Hộ nghèo) |
 | Kỳ phân loại | `2026` |
 | Hiệu lực từ | `01/01/2026` |
@@ -100,7 +103,9 @@ Vào **Chương trình hỗ trợ → Thêm mới**.
 | Ngày bắt đầu | `01/01/2026` |
 | Ngày kết thúc | `31/12/2026` |
 | Mức hỗ trợ | `1000000` |
-| Nhóm đối tượng | `poor` |
+| Đối tượng nhận hỗ trợ | Hộ gia đình |
+| Nhóm hộ (tương thích dữ liệu cũ) | Hộ nghèo (`poor`) |
+| Hình thức hỗ trợ | Hỗ trợ tiền |
 | Đang triển khai | Chọn |
 | Đã lưu trữ | Không chọn |
 
@@ -136,7 +141,7 @@ Bấm **Lưu**, kiểm tra trạng thái `Draft`, rồi bấm riêng **Submit**.
 | `Submitted` | Bấm **Start Review** | Không cần nhập thêm | `Reviewing` |
 | `Reviewing` | Nhập **Kết quả xác minh**, bấm **Lưu**, rồi **Complete Verification** | `Đã đối chiếu thông tin hộ, thành viên và kỳ phân loại hộ nghèo năm 2026. Hồ sơ phù hợp để trình lãnh đạo xem xét. (Dữ liệu mẫu)` | `Pending Approval` |
 
-Nếu không thấy hồ sơ, mở hộ bằng tài khoản Cán bộ an sinh và kiểm tra **Người được giao xác minh**. Reviewer chỉ nhìn thấy hộ/hồ sơ được giao.
+Nếu không thấy hồ sơ đơn lẻ, mở hộ bằng tài khoản Cán bộ an sinh và kiểm tra **Người xác minh hồ sơ đơn lẻ**. Trên Reviewer, kiểm tra mục **Hồ sơ hỗ trợ đơn lẻ** hoặc **Công việc của tôi**.
 
 ## 7. Lãnh đạo phường phê duyệt
 

@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Student Project and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -16,6 +18,8 @@ class Citizen(Document):
 	def validate(self):
 		self.validate_pending_verification()
 		self.validate_national_id()
+		self.validate_phone()
+		self.validate_relationship_detail()
 		self.validate_date_of_birth()
 		self.validate_single_household_head()
 		self.validate_selected_head_household()
@@ -24,7 +28,7 @@ class Citizen(Document):
 	def validate_pending_verification(self):
 		previous = self.get_doc_before_save()
 		if previous and previous.household != self.household and frappe.db.table_exists("Verification Case"):
-			if frappe.db.exists("Verification Case", {"citizen": self.name, "status": "AWAITING_REVIEW"}):
+			if frappe.db.exists("Verification Case", {"citizen": self.name, "status": ["in", ["AWAITING_REVIEW", "IN_REVIEW"]]}):
 				frappe.throw("Công dân còn hồ sơ xác minh đang chờ. Kết luận trước khi chuyển sang hộ khác.")
 
 	def after_insert(self):
@@ -55,14 +59,38 @@ class Citizen(Document):
 			frappe.throw(_("Date of birth cannot be in the future."))
 
 	def validate_national_id(self):
-		normalized_id = "".join((self.national_id or "").split()).upper()
+		if not self.has_value_changed("national_id"):
+			return
+		normalized_id = "".join((self.national_id or "").split())
 		self.national_id = normalized_id or None
 		if not self.national_id:
 			return
+		if not re.fullmatch(r"[0-9]{12}", self.national_id):
+			frappe.throw("Số định danh cá nhân phải có đúng 12 chữ số.")
 
 		duplicate = frappe.db.exists("Citizen", {"national_id": self.national_id, "name": ["!=", self.name]})
 		if duplicate:
 			frappe.throw(_("National ID already belongs to Citizen {0}.").format(duplicate))
+
+	def validate_phone(self):
+		if not self.has_value_changed("phone"):
+			return
+		phone = re.sub(r"[\s().-]", "", self.phone or "")
+		if phone.startswith("+84"):
+			phone = "0" + phone[3:]
+		if phone and not re.fullmatch(r"0(?:[35789][0-9]{8}|2[0-9]{9})", phone):
+			frappe.throw("Nhập số điện thoại Việt Nam hợp lệ, bắt đầu bằng 0 hoặc +84.")
+		self.phone = phone or None
+
+	def validate_relationship_detail(self):
+		if self.relationship != "Other":
+			self.relationship_detail = None
+			return
+		self.relationship_detail = (self.relationship_detail or "").strip() or None
+		if not self.relationship_detail and (
+			self.has_value_changed("relationship") or self.has_value_changed("relationship_detail")
+		):
+			frappe.throw("Nhập quan hệ cụ thể với chủ hộ khi chọn Khác.")
 
 	def warn_about_possible_duplicates(self):
 		identity_fields = ("full_name", "date_of_birth", "phone")

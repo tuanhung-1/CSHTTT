@@ -16,6 +16,7 @@ class TestCitizen(FrappeTestCase):
 				"doctype": "Household",
 				"household_code": f"HH-{suffix}",
 				"head_name": "Legacy Head",
+				"average_income": 1_500_000,
 				**values,
 			}
 		).insert(ignore_permissions=True)
@@ -34,7 +35,7 @@ class TestCitizen(FrappeTestCase):
 
 	def test_first_household_and_citizen_can_be_created_in_order(self):
 		self.assertFalse(frappe.get_meta("Household").get_field("head_citizen").reqd)
-		household = frappe.get_doc({"doctype": "Household", "head_name": "First household head"}).insert(
+		household = frappe.get_doc({"doctype": "Household", "head_name": "First household head", "average_income": 1_500_000}).insert(
 			ignore_permissions=True
 		)
 		self.assertFalse(household.head_citizen)
@@ -77,7 +78,7 @@ class TestCitizen(FrappeTestCase):
 			self.make_citizen(household.name, date_of_birth=add_days(nowdate(), 1))
 
 	def test_codes_are_generated_when_blank(self):
-		household = frappe.get_doc({"doctype": "Household", "head_name": "Generated Code Head"}).insert(
+		household = frappe.get_doc({"doctype": "Household", "head_name": "Generated Code Head", "average_income": 1_500_000}).insert(
 			ignore_permissions=True
 		)
 		self.assertRegex(household.household_code, r"^HH-\d{4}-\d{5}$")

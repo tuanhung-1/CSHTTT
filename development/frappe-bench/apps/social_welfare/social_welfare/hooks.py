@@ -36,15 +36,16 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 app_include_css = [
-	"/assets/social_welfare/css/ward_session.css?v=20261202-grouped-forms",
+	"/assets/social_welfare/css/ward_session.css?v=20261203-queue-button",
 	"/assets/social_welfare/css/ward_shell.css?v=20261202-home",
 ]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
-	"/assets/social_welfare/js/ward_targets.js?v=20261202-records",
-	"/assets/social_welfare/js/ward_ui.js?v=20261202-grouped-forms",
-	"/assets/social_welfare/js/ward_records.js?v=20261202-grouped-forms",
-	"/assets/social_welfare/js/ward_shell.js?v=20261202-home",
+	"/assets/social_welfare/js/ward_targets.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_ui.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_classification.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_records.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_shell.js?v=20261203-classification",
 ]
 
 # include js, css files in header of web template
@@ -68,6 +69,7 @@ doctype_list_js = {
 	for doctype in (
 		"Household",
 		"Citizen",
+		"Residential Group",
 		"Household Classification",
 		"Target Group",
 		"Target Group Assignment",
@@ -358,10 +360,6 @@ fixtures = [
 		"dt": "Workflow",
 		"filters": [["workflow_name", "=", "Support Application Workflow"]],
 		"prefix": "zz_support_application",
-	},
-	{
-		"dt": "Target Group",
-		"filters": [["group_code", "in", ["MERITORIOUS_PERSON", "MERITORIOUS_RELATIVE", "SOCIAL_PROTECTION", "DISABILITY", "CHILDREN"]]],
 	},
 ]
 

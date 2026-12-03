@@ -21,6 +21,7 @@ def after_migrate():
 	for doctype in (
 		"Household",
 		"Citizen",
+		"Residential Group",
 		"Support Program",
 		"Support Application",
 		"Household Classification",
@@ -43,7 +44,9 @@ def after_install():
 	# Frappe marks patches complete on first install rather than executing them.
 	from social_welfare.patches.v0_1.migrate_legacy_classifications import execute
 	from social_welfare.patches.v0_2.backfill_program_beneficiaries import execute as backfill_beneficiaries
+	from social_welfare.patches.v0_3.setup_resident_catalogs import execute as setup_resident_catalogs
 
 	execute()
 	backfill_beneficiaries()
+	setup_resident_catalogs()
 	after_migrate()

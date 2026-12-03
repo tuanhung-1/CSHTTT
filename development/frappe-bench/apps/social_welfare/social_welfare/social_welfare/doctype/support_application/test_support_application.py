@@ -15,6 +15,7 @@ class TestSupportApplication(FrappeTestCase):
 			{
 				"doctype": "Household",
 				"head_name": "Application Test Head",
+				"average_income": 1_500_000,
 			}
 		).insert(ignore_permissions=True)
 		program = frappe.get_doc(

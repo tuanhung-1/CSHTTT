@@ -37,6 +37,8 @@ class HouseholdClassification(Document):
 				"evidence",
 				"notes",
 				"is_legacy",
+				"verification_case",
+				"classification_standard",
 			)
 			if any(self.has_value_changed(field) for field in fields):
 				frappe.throw("Bản ghi lịch sử đã lưu không được sửa. Hãy tạo kỳ phân loại mới.")
@@ -49,19 +51,20 @@ class HouseholdClassification(Document):
 			return
 		if self.is_void or self.void_reason or self.voided_by or self.voided_at:
 			frappe.throw("Không tạo bản phân loại mới ở trạng thái đã hủy.")
-		if self.classification not in CLASSIFICATIONS:
+		if not self.verification_case and self.classification not in CLASSIFICATIONS:
 			frappe.throw("Phân loại hộ không hợp lệ.")
 		if self.is_legacy:
 			if not frappe.flags.social_welfare_legacy_migration:
 				frappe.throw("Chỉ bản chuyển đổi dữ liệu cũ mới được đánh dấu chưa rõ kỳ hiệu lực.")
 			return
-		if not all((self.period, self.valid_from, self.valid_to, self.basis)):
+		# Serialize both linked records and imported decisions for the same household.
+		frappe.db.get_value("Household", self.household, "name", for_update=True)
+		self.set_verified_source()
+		if not all((self.period, self.valid_from, self.valid_to, (self.basis or "").strip())):
 			frappe.throw("Cần nhập kỳ phân loại, ngày bắt đầu, ngày kết thúc và căn cứ.")
 		if getdate(self.valid_from) > getdate(self.valid_to):
 			frappe.throw("Ngày bắt đầu hiệu lực không được sau ngày kết thúc.")
-		# Lock the parent to serialize concurrent inserts of overlapping periods.
-		frappe.db.sql("SELECT name FROM `tabHousehold` WHERE name=%s FOR UPDATE", self.household)
-		if frappe.db.exists(
+		if frappe.db.get_value(
 			"Household Classification",
 			{
 				"household": self.household,
@@ -70,8 +73,37 @@ class HouseholdClassification(Document):
 				"valid_from": ["<=", self.valid_to],
 				"valid_to": [">=", self.valid_from],
 			},
+			"name",
+			for_update=True,
 		):
 			frappe.throw("Khoảng hiệu lực bị chồng lấn với lịch sử phân loại đã có của hộ.")
+
+	def set_verified_source(self):
+		if not self.verification_case:
+			self.classification_standard = None
+			return
+		case = frappe.get_doc("Verification Case", self.verification_case, for_update=True)
+		case.check_permission("read")
+		if (case.question_type != "CLASSIFICATION" or case.status != "COMPLETED"
+				or case.conclusion != "CONFIRMED" or not case.classification_snapshot):
+			frappe.throw("Hãy dùng hồ sơ xác minh phân loại đã xác nhận có căn cứ.")
+		snapshot = frappe.parse_json(case.classification_snapshot)
+		if self.household != snapshot["household"]:
+			frappe.throw("Hồ sơ xác minh phân loại thuộc hộ gia đình khác.")
+		if case.classification_record:
+			frappe.throw(f"Hồ sơ xác minh đã được ghi nhận tại kỳ {case.classification_record}.")
+		self.classification = case.verified_value
+		if self.classification not in CLASSIFICATIONS:
+			frappe.throw("Kết luận chưa có loại phân loại hợp lệ.")
+		self.period = snapshot["period"]
+		self.classification_standard = snapshot["standard_label"]
+		self.basis = f"{case.name} — {case.basis}"
+
+	def after_insert(self):
+		if self.verification_case:
+			frappe.db.set_value(
+				"Verification Case", self.verification_case, "classification_record", self.name, update_modified=False
+			)
 
 	def on_trash(self):
 		frappe.throw("Không được xóa lịch sử phân loại.")

@@ -1,17 +1,79 @@
-"""Assigned reviewer conclusions for missing welfare eligibility facts."""
+"""Shared verification queue and reviewer conclusions for welfare eligibility facts."""
 
 import frappe
-from frappe.utils import getdate, now_datetime, nowdate
+from frappe.utils import cint, getdate, now_datetime, nowdate
 
+from social_welfare.classification import assess_household
 from social_welfare.permissions import OFFICER, VERIFIER, is_admin
+from social_welfare.social_welfare.doctype.household_classification.household_classification import CLASSIFICATIONS
+from social_welfare.social_welfare.doctype.target_group.target_group import validate_target_group_type
+from social_welfare.social_welfare.doctype.target_group_assignment.target_group_assignment import (
+	ensure_verified_assignment,
+	lock_group_subject,
+)
 
 QUESTION_TYPES = {"TARGET_GROUP", "RESIDENCY", "CLASSIFICATION", "OTHER"}
 CONCLUSIONS = {"CONFIRMED", "NOT_CONFIRMED", "INSUFFICIENT"}
+OPEN_STATUSES = ("AWAITING_REVIEW", "IN_REVIEW")
 
 
 def require_officer():
 	if not is_admin() and OFFICER not in frappe.get_roles():
 		frappe.throw("Chỉ cán bộ an sinh được gửi yêu cầu xác minh.", frappe.PermissionError)
+
+
+def require_reviewer():
+	if not is_admin() and VERIFIER not in frappe.get_roles():
+		frappe.throw("Chỉ người xác minh được nhận hồ sơ và ghi kết luận.", frappe.PermissionError)
+
+
+@frappe.whitelist()
+def get_verification_queue(start=0):
+	require_reviewer()
+	user = frappe.session.user
+	filters = {"status": "AWAITING_REVIEW", "assigned_reviewer": ["is", "not set"]}
+	if not is_admin():
+		filters["requested_by"] = ["!=", user]
+	page_length = 25
+	rows = frappe.get_all(
+		"Verification Case",
+		filters=filters,
+		fields=["name", "beneficiary_type", "question_type", "target_group", "requested_at"],
+		order_by="requested_at asc, name asc",
+		limit_start=max(0, cint(start)),
+		limit_page_length=page_length + 1,
+	)
+	visible = rows[:page_length]
+	group_names = {row.target_group for row in visible if row.target_group}
+	if group_names:
+		groups = frappe.get_all("Target Group", filters={"name": ["in", sorted(group_names)]}, fields=["name", "group_name"])
+		labels = {group.name: group.group_name for group in groups}
+		for row in visible:
+			row.target_group_name = labels.get(row.target_group, row.target_group)
+	return {"rows": visible, "has_more": len(rows) > page_length, "page_length": page_length}
+
+
+@frappe.whitelist(methods=["POST"])
+def claim_verification(name):
+	require_reviewer()
+	case = frappe.get_doc("Verification Case", name, for_update=True)
+	if not is_admin() and case.requested_by == frappe.session.user:
+		frappe.throw("Người yêu cầu không được nhận hồ sơ của mình.", frappe.PermissionError)
+	if case.status != "AWAITING_REVIEW" or case.assigned_reviewer:
+		frappe.throw("Hồ sơ đã có người nhận hoặc đã hoàn tất. Hãy làm mới hàng đợi.")
+
+	case.assigned_reviewer, case.review_started_at, case.status = frappe.session.user, now_datetime(), "IN_REVIEW"
+	save_verification_case(case)
+	return case.name
+
+
+def save_verification_case(case):
+	previous = frappe.flags.social_welfare_verification_action
+	frappe.flags.social_welfare_verification_action = case.name
+	try:
+		case.save(ignore_permissions=True)
+	finally:
+		frappe.flags.social_welfare_verification_action = previous
 
 
 def negative_target_group_verified(beneficiary_type, name, target_group, fact_date):
@@ -26,17 +88,7 @@ def negative_target_group_verified(beneficiary_type, name, target_group, fact_da
 	return bool(rows and rows[0].conclusion == "NOT_CONFIRMED")
 
 
-@frappe.whitelist(methods=["POST"])
-def create_verification_request(question_type, request_note, target_group=None, eligibility_result=None,
-		beneficiary_type=None, beneficiary=None):
-	require_officer()
-	if question_type not in QUESTION_TYPES or not (request_note or "").strip():
-		frappe.throw("Chọn nội dung và ghi rõ yêu cầu xác minh.")
-	if question_type == "TARGET_GROUP":
-		if not target_group or not frappe.db.get_value("Target Group", target_group, "is_active"):
-			frappe.throw("Chọn một nhóm đối tượng đang áp dụng.")
-	else:
-		target_group = None
+def verification_subject(eligibility_result, beneficiary_type, beneficiary, assessment_date=None):
 	if eligibility_result:
 		result = frappe.get_doc("Eligibility Result", eligibility_result)
 		result.check_permission("read")
@@ -46,29 +98,71 @@ def create_verification_request(question_type, request_note, target_group=None, 
 		beneficiary = result.citizen or result.household
 		fact_date = frappe.db.get_value("Eligibility Run", result.eligibility_run, "cutoff_date")
 	else:
-		fact_date = nowdate()
+		fact_date = assessment_date or nowdate()
 	if beneficiary_type not in {"Household", "Citizen"} or not beneficiary:
 		frappe.throw("Chọn một hộ hoặc công dân cần xác minh.")
-	frappe.get_doc(beneficiary_type, beneficiary).check_permission("read")
-	household = beneficiary if beneficiary_type == "Household" else frappe.db.get_value("Citizen", beneficiary, "household")
+	subject = frappe.get_doc(beneficiary_type, beneficiary)
+	subject.check_permission("read")
+	household = beneficiary if beneficiary_type == "Household" else subject.household
 	if not household:
 		frappe.throw("Công dân chưa thuộc hộ gia đình.")
-	frappe.db.sql("SELECT name FROM `tabHousehold` WHERE name=%s FOR UPDATE", household)
-	reviewer = frappe.db.get_value("Household", household, "assigned_verifier")
-	if not reviewer or not frappe.db.get_value("User", reviewer, "enabled") or VERIFIER not in frappe.get_roles(reviewer):
-		frappe.throw("Hãy giao hộ gia đình cho một tài khoản Người xác minh đang hoạt động trước.")
-	if not is_admin() and reviewer == frappe.session.user:
-		frappe.throw("Người yêu cầu không được tự xác minh hồ sơ của mình.", frappe.PermissionError)
+	return beneficiary_type, beneficiary, household, getdate(fact_date)
+
+
+@frappe.whitelist()
+def preview_classification(classification_inputs, beneficiary=None, eligibility_result=None, assessment_date=None):
+	require_officer()
+	_, _, household, fact_date = verification_subject(eligibility_result, "Household", beneficiary, assessment_date)
+	doc = frappe.get_doc("Household", household)
+	doc.check_permission("read")
+	return assess_household(doc, classification_inputs, fact_date)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_verification_request(question_type, request_note, target_group=None, eligibility_result=None,
+		beneficiary_type=None, beneficiary=None, classification_inputs=None, assessment_date=None, expected_income=None):
+	require_officer()
+	if question_type not in QUESTION_TYPES or not (request_note or "").strip():
+		frappe.throw("Chọn nội dung và ghi rõ yêu cầu xác minh.")
+	beneficiary_type, beneficiary, household, fact_date = verification_subject(
+		eligibility_result, beneficiary_type, beneficiary, assessment_date if question_type == "CLASSIFICATION" else None
+	)
+	if question_type == "TARGET_GROUP":
+		validate_target_group_type(target_group, beneficiary_type)
+	else:
+		target_group = None
 	field = "citizen" if beneficiary_type == "Citizen" else "household"
-	if frappe.db.exists("Verification Case", {field: beneficiary, "question_type": question_type,
-			"target_group": target_group, "fact_date": fact_date, "status": "AWAITING_REVIEW"}):
+	lock_group_subject(beneficiary_type, beneficiary)
+	snapshot = None
+	if question_type == "CLASSIFICATION":
+		if beneficiary_type == "Citizen":
+			household = frappe.db.get_value("Citizen", beneficiary, "household", for_update=True)
+			if not household:
+				frappe.throw("Công dân chưa thuộc hộ gia đình.")
+		doc = frappe.get_doc("Household", household, for_update=True)
+		doc.check_permission("read")
+		snapshot = assess_household(doc, classification_inputs, fact_date)
+		if snapshot["income"] is None:
+			frappe.throw("Hãy cập nhật thu nhập trong hồ sơ hộ hoặc xác nhận hộ không có thu nhập trước khi gửi.")
+		if expected_income != snapshot["income"]:
+			frappe.throw("Thu nhập đã thay đổi hoặc chưa được đối chiếu. Hãy xem lại gợi ý trước khi gửi.")
+	duplicate_filters = {
+		field: beneficiary, "question_type": question_type, "target_group": target_group,
+		"fact_date": fact_date, "status": ["in", OPEN_STATUSES],
+	}
+	if snapshot:
+		duplicate_filters.update(classification_standard=snapshot["standard"], classification_period=snapshot["period"])
+	if frappe.db.get_value("Verification Case", duplicate_filters, "name", for_update=True):
 		frappe.throw("Đã có yêu cầu xác minh đang chờ cho nội dung này.")
 	case = frappe.get_doc({
 		"doctype": "Verification Case", "eligibility_result": eligibility_result,
 		"beneficiary_type": beneficiary_type, field: beneficiary,
 		"question_type": question_type, "target_group": target_group, "fact_date": fact_date,
-		"request_note": request_note.strip(), "assigned_reviewer": reviewer,
+		"request_note": request_note.strip(),
 		"requested_by": frappe.session.user, "requested_at": now_datetime(), "status": "AWAITING_REVIEW",
+		"classification_standard": snapshot["standard"] if snapshot else None,
+		"classification_period": snapshot["period"] if snapshot else None,
+		"classification_snapshot": frappe.as_json(snapshot) if snapshot else None,
 	})
 	previous = frappe.flags.social_welfare_verification_action
 	frappe.flags.social_welfare_verification_action = "create"
@@ -82,26 +176,33 @@ def create_verification_request(question_type, request_note, target_group=None, 
 @frappe.whitelist(methods=["POST"])
 def complete_verification(name, conclusion, finding, basis, verified_value=None,
 		verified_from=None, verified_to=None, evidence_file=None):
-	if not is_admin() and VERIFIER not in frappe.get_roles():
-		frappe.throw("Chỉ người xác minh được ghi kết luận.", frappe.PermissionError)
+	require_reviewer()
 	if conclusion not in CONCLUSIONS or not (finding or "").strip() or not (basis or "").strip():
 		frappe.throw("Chọn kết luận và ghi nội dung cùng căn cứ xác minh.")
-	frappe.db.sql("SELECT name FROM `tabVerification Case` WHERE name=%s FOR UPDATE", name)
 	case = frappe.get_doc("Verification Case", name)
 	case.check_permission("read")
+	confirm_group = conclusion == "CONFIRMED" and case.question_type == "TARGET_GROUP"
+	if confirm_group:
+		lock_group_subject(case.beneficiary_type, case.citizen or case.household)
+	case = frappe.get_doc("Verification Case", name, for_update=True)
+	if not case.assigned_reviewer:
+		frappe.throw("Hãy nhận hồ sơ xác minh trước khi ghi kết luận.", frappe.PermissionError)
 	if not is_admin() and case.assigned_reviewer != frappe.session.user:
 		frappe.throw("Hồ sơ này được giao cho người xác minh khác.", frappe.PermissionError)
 	if not is_admin() and case.requested_by == frappe.session.user:
 		frappe.throw("Người yêu cầu không được tự kết luận hồ sơ mình đã gửi.", frappe.PermissionError)
-	if case.status != "AWAITING_REVIEW":
+	if case.status not in OPEN_STATUSES:
 		frappe.throw("Hồ sơ đã có kết luận; không được sửa lịch sử.")
-	if conclusion == "CONFIRMED" and case.question_type == "TARGET_GROUP":
+	if confirm_group:
 		if not verified_from or not verified_to or getdate(verified_from) > getdate(case.fact_date) or getdate(verified_to) < getdate(case.fact_date):
 			frappe.throw("Nhập khoảng hiệu lực đã xác minh, bao gồm ngày dữ liệu cần xác minh.")
 		if getdate(verified_from) > getdate(verified_to):
 			frappe.throw("Ngày bắt đầu hiệu lực không được sau ngày kết thúc.")
 	if conclusion == "CONFIRMED" and case.question_type in {"RESIDENCY", "CLASSIFICATION"} and not (verified_value or "").strip():
 		frappe.throw("Nhập giá trị địa bàn hoặc phân loại đã xác minh.")
+	if (conclusion == "CONFIRMED" and case.question_type == "CLASSIFICATION"
+			and case.classification_snapshot and verified_value.strip() not in CLASSIFICATIONS):
+		frappe.throw("Chọn phân loại đã xác minh hợp lệ.")
 	if evidence_file:
 		file = frappe.db.get_value("File", {"file_url": evidence_file}, ["is_private", "owner"], as_dict=True)
 		if not file or not file.is_private or (not is_admin() and file.owner != frappe.session.user):
@@ -113,10 +214,16 @@ def complete_verification(name, conclusion, finding, basis, verified_value=None,
 	case.verified_to = verified_to if conclusion == "CONFIRMED" and case.question_type == "TARGET_GROUP" else None
 	case.evidence_file = evidence_file or None
 	case.completed_by, case.completed_at = frappe.session.user, now_datetime()
-	previous = frappe.flags.social_welfare_verification_action
-	frappe.flags.social_welfare_verification_action = case.name
+	savepoint = "verification_conclusion"
+	frappe.db.savepoint(savepoint)
 	try:
-		case.save(ignore_permissions=True)
-	finally:
-		frappe.flags.social_welfare_verification_action = previous
+		save_verification_case(case)
+		if confirm_group:
+			assignment = ensure_verified_assignment(case)
+			case.db_set("result_assignment", assignment, update_modified=False)
+	except Exception:
+		frappe.db.rollback(save_point=savepoint)
+		raise
+	else:
+		frappe.db.release_savepoint(savepoint)
 	return case.name

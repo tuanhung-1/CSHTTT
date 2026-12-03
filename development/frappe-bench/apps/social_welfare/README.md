@@ -4,7 +4,7 @@ Ward-level social welfare management system
 
 ### Installation
 
-App này nằm trong monorepo ERPNext/MariaDB của nhóm. Đọc [hướng dẫn code-first](../../../../CODE_FIRST.md) và [tài liệu bàn giao](../../../../PROJECT_HANDOFF.md).
+App này nằm trong monorepo ERPNext/MariaDB của nhóm. Đọc [hướng dẫn code-first](../../../../docs/an-sinh-xa-hoi/CODE_FIRST.md) và [tài liệu bàn giao](../../../../docs/an-sinh-xa-hoi/PROJECT_HANDOFF.md).
 
 Khi Bench đã đăng ký package `social_welfare` và site đã được tạo:
 

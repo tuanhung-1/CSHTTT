@@ -1,0 +1,11 @@
+{
+ "doctype": "Page",
+ "name": "hang-doi-xac-minh",
+ "page_name": "hang-doi-xac-minh",
+ "title": "Hàng đợi xác minh",
+ "module": "Social Welfare",
+ "standard": "Yes",
+ "roles": [
+  {"role": "Social Welfare Reviewer"}
+ ]
+}

@@ -16,6 +16,7 @@
   "household",
   "household_column",
   "relationship",
+  "relationship_detail",
   "record_status_section",
   "citizen_code",
   "record_status_column",
@@ -47,7 +48,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Số định danh / CCCD",
-   "unique": 1
+   "unique": 1,
+   "description": "Nhập 12 chữ số của số định danh cá nhân."
   },
   {
    "fieldname": "full_name",
@@ -78,11 +80,20 @@
    "options": "\nHead\nSpouse\nChild\nParent\nOther"
   },
   {
+   "fieldname": "relationship_detail",
+   "label": "Quan hệ cụ thể với chủ hộ",
+   "fieldtype": "Data",
+   "description": "Ví dụ anh, chị, em hoặc cháu.",
+   "depends_on": "eval:doc.relationship === 'Other'",
+   "mandatory_depends_on": "eval:doc.__islocal && doc.relationship === 'Other'"
+  },
+  {
    "fieldname": "phone",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Số điện thoại",
-   "options": "Phone"
+   "options": "Phone",
+   "description": "Nhập số điện thoại Việt Nam bắt đầu bằng 0 hoặc +84."
   },
   {
    "fieldname": "household",

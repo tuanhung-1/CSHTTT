@@ -11,7 +11,7 @@ Toàn bộ tên người, địa chỉ, căn cứ và mã trong tài liệu là 
 
 Ứng dụng sử dụng **ERPNext/Frappe và MariaDB**. Dữ liệu nằm trong database của từng site, không tự đi theo Git.
 
-Kịch bản dưới đây dùng ngày demo `2026-11-09`. Yêu cầu xác minh gửi trực tiếp từ hộ lấy ngày hiện tại làm ngày cần xác minh. Nếu chạy vào ngày khác, hãy thay **ngày chốt chương trình bằng ngày chạy demo** và điều chỉnh toàn bộ khoảng hiệu lực chính sách, chương trình, phân loại, kết luận và gán nhóm để cùng bao phủ ngày đó. Nếu không đồng bộ ngày, kết luận âm về nhóm có thể không áp dụng cho lần rà soát.
+Kịch bản dùng **ngày chốt là ngày chạy demo**, ví dụ `03/12/2026`. Khi chạy ngày khác, thay ngày mẫu ở các bước bên dưới bằng ngày trên site và chọn các khoảng hiệu lực bao phủ ngày đó. Yêu cầu nhóm gửi từ hộ hoặc công dân dùng ngày gửi. Giữ hai lần rà soát cùng ngày chốt để kết luận âm của hộ 02 vẫn khớp ngày cần xác minh.
 
 ---
 
@@ -19,11 +19,11 @@ Kịch bản dưới đây dùng ngày demo `2026-11-09`. Yêu cầu xác minh g
 
 | Phân hệ | Nội dung kiểm tra |
 |---|---|
-| Hộ gia đình | Tạo hộ, giao người xác minh, cập nhật địa bàn, lưu lịch sử |
+| Hộ gia đình | Tạo hộ với thu nhập bắt buộc, chọn tổ dân phố từ danh mục, lưu lịch sử |
 | Công dân | Tạo chủ hộ và thành viên, tự tính số thành viên, liên kết chủ hộ |
-| Phân loại hộ | Tạo kỳ phân loại có hiệu lực, chống chồng lấn, giữ lịch sử |
-| Nhóm đối tượng | Tạo danh mục nhóm; chỉ gán nhóm mới sau khi có kết luận xác minh |
-| Hồ sơ xác minh | Officer gửi yêu cầu; Reviewer được giao ghi kết luận và căn cứ |
+| Phân loại hộ | Xem gợi ý theo bộ chuẩn và chỉ số thiếu hụt, gửi xác minh, ghi kỳ chính thức và kiểm tra chồng lấn |
+| Nhóm đối tượng | Lọc theo hộ/công dân, tự gán sau kết luận xác nhận, xem nguồn và hiệu lực bản gán |
+| Hồ sơ xác minh | Officer gửi yêu cầu, Reviewer nhận từ hàng đợi chung rồi ghi kết luận và căn cứ |
 | Chính sách | Tạo chính sách, phiên bản, quy tắc; Manager kích hoạt phiên bản |
 | Chương trình hỗ trợ | Chọn đối tượng, chính sách, ngày chốt, hình thức và mức hỗ trợ |
 | Rà soát hàng loạt | Quét đối tượng, sinh ba kết quả và giải thích từng điều kiện |
@@ -36,7 +36,7 @@ Kịch bản dưới đây dùng ngày demo `2026-11-09`. Yêu cầu xác minh g
 
 Luồng chính để demo là:
 
-`Dữ liệu dân cư → Xác minh → Gán nhóm → Chính sách → Chương trình → Rà soát → Xác minh bổ sung → Rà soát lại → Đợt trình → Phê duyệt → Chi trả → Báo cáo`
+`Dữ liệu dân cư → Kiểm tra phân loại và xác minh nhóm → Chính sách → Chương trình → Rà soát → Xác minh bổ sung → Rà soát lại → Đợt trình → Phê duyệt → Chi trả → Báo cáo`
 
 ---
 
@@ -44,22 +44,18 @@ Luồng chính để demo là:
 
 ### 2.1. Sau khi pull code
 
-Trong terminal **bên trong container**, tại `/workspace/development/frappe-bench`:
+Mở terminal bên trong Dev Container và chạy từ Bench. Nếu đang ở PowerShell trên Windows, có thể vào container bằng `docker exec -it -w /workspace/development/frappe-bench erpnext-system_devcontainer-frappe-1 bash`. Thay tên container nếu `docker ps` hiển thị tên khác.
 
 ```bash
+cd /workspace/development/frappe-bench
 bench --site development.localhost backup --with-files
 bench --site development.localhost migrate
-bench build --app social_welfare
 bench --site development.localhost clear-cache
-bench use development.localhost
-bench start
 ```
 
-Nếu `bench start` báo cổng `8000` đã được dùng, không chạy thêm tiến trình. Kiểm tra tiến trình hiện có hoặc mở thẳng:
+Các DocType, Page và quyền của app được nạp từ mã nguồn. Bản sao lưu ở `sites/development.localhost/private/backups`. Nếu site chưa chạy, dùng `bench use development.localhost` rồi `bench start` và giữ terminal đó mở. Nếu Bench đang chạy, mở trang [Công việc của tôi](http://development.localhost:8000/desk/an-sinh-xa-hoi).
 
-`http://development.localhost:8000/desk/an-sinh-xa-hoi`
-
-Sau `migrate`, đăng xuất, đăng nhập lại và nhấn `Ctrl + Shift + R`.
+Sau khi migrate, đăng xuất, đăng nhập lại và nhấn `Ctrl + Shift + R`. Nếu site thiếu bundle CSS hoặc JS, chạy `bench build` trong Bench rồi tải lại.
 
 ### 2.2. Tài khoản
 
@@ -68,7 +64,7 @@ Mỗi người tự tạo tài khoản trên site của mình. Không ghi mật 
 | Tài khoản gợi ý | Role duy nhất cần gán | Vai trò trong demo |
 |---|---|---|
 | `officer@example.com` | `Social Welfare Officer` | Cán bộ an sinh nhập dữ liệu, gửi xác minh, rà soát và trình |
-| `reviewer@example.com` | `Social Welfare Reviewer` | Người xác minh các hộ được giao |
+| `reviewer@example.com` | `Social Welfare Reviewer` | Nhận hồ sơ từ hàng đợi chung, ghi kết luận và xử lý hồ sơ đơn lẻ được phân công |
 | `manager@example.com` | `Social Welfare Manager` | Lãnh đạo kích hoạt chính sách và quyết định đợt trình |
 | `finance@example.com` | `Social Welfare Finance` | Cán bộ tài chính xác nhận chi và xem báo cáo |
 
@@ -76,7 +72,7 @@ Không dùng `Administrator` để chứng minh phân quyền. Administrator có
 
 ### 2.3. Quy ước mã dữ liệu demo
 
-Trước khi nhập, tìm mã trong danh sách tương ứng. Nếu mã đã tồn tại từ lần demo trước, thay hậu tố `2026` bằng `2026-R2` cho **toàn bộ mã có liên quan**.
+Trước khi nhập, tìm mã trong danh sách tương ứng. Nếu chạy lại, thêm hậu tố `-R2` cho mã hộ, công dân (nếu nhập tay), chính sách và chương trình, thêm `_R2` cho mã nhóm. Thay các mã liên quan trong quy tắc, yêu cầu xác minh và bước chọn hồ sơ theo cùng bộ mã. Dùng chương trình mới để các khoản chi của lần demo trước không ảnh hưởng quy tắc chống trùng.
 
 | Loại dữ liệu | Mã dùng trong kịch bản |
 |---|---|
@@ -97,6 +93,10 @@ Tạo một bảng ghi kết quả khi demo:
 | Đợt trình | `AB-_____` |
 | Hồ sơ xác minh của hộ 03 | `VC-_____` |
 | Hồ sơ xác minh địa bàn hộ 05 | `VC-_____` |
+| Hồ sơ xác minh phân loại hộ 06 | `VC-_____` |
+| Kỳ phân loại hộ 06 | `HC-_____` |
+| Khoản chi hộ 01, 03, 05 | `DIS-_____` / `DIS-_____` / `DIS-_____` |
+| Hồ sơ hỗ trợ đơn lẻ hộ 06 | `APP-_____` |
 
 ---
 
@@ -106,12 +106,12 @@ Năm hộ đầu dùng cho luồng rà soát hàng loạt. Hộ thứ sáu dùng
 
 | Mã hộ | Chủ hộ giả lập | Tổ dân phố ban đầu | Nhóm tại lần rà soát 1 | Kết quả lần 1 | Xử lý giữa hai lần | Kết quả lần 2 |
 |---|---|---|---|---|---|---|
-| `DEMO-HH-01` | Nguyễn Minh An | `Tổ 01` | Đã xác nhận và gán | Đủ điều kiện | Không đổi | Đủ điều kiện |
-| `DEMO-HH-02` | Trần Thị Bình | `Tổ 01` | Reviewer xác nhận **không thuộc nhóm** | Không đủ điều kiện | Không đổi | Không đủ điều kiện |
-| `DEMO-HH-03` | Lê Văn Cường | `Tổ 02` | Chưa có dữ liệu | Cần xác minh | Xác nhận và gán nhóm | Đủ điều kiện |
-| `DEMO-HH-04` | Phạm Thị Dung | `Tổ 03` | Đã xác nhận và gán | Không đủ điều kiện | Không đổi | Không đủ điều kiện |
-| `DEMO-HH-05` | Võ Văn Em | Để trống | Đã xác nhận và gán | Cần xác minh | Xác minh địa bàn, cập nhật `Tổ 02` | Đủ điều kiện |
-| `DEMO-HH-06` | Đặng Thị Phương | `Tổ 01` | Không cần cho luồng cũ | Không tham gia chương trình chính | Tạo phân loại Hộ nghèo | Dùng cho hồ sơ đơn lẻ |
+| `DEMO-HH-01` | Nguyễn Minh An | `Chơn Tâm 1` | Hệ thống đã gán | Đủ điều kiện | Giữ dữ liệu | Đủ điều kiện |
+| `DEMO-HH-02` | Trần Thị Bình | `Chơn Tâm 1` | Reviewer xác nhận **không thuộc nhóm** | Không đủ điều kiện | Giữ dữ liệu | Không đủ điều kiện |
+| `DEMO-HH-03` | Lê Văn Cường | `Chơn Tâm 2` | Chưa có dữ liệu | Cần xác minh | Reviewer xác nhận để hệ thống gán | Đủ điều kiện |
+| `DEMO-HH-04` | Phạm Thị Dung | `Chơn Tâm 3` | Hệ thống đã gán | Không đủ điều kiện | Giữ dữ liệu | Không đủ điều kiện |
+| `DEMO-HH-05` | Võ Văn Em | Để trống | Hệ thống đã gán | Cần xác minh | Xác minh địa bàn, cập nhật `Chơn Tâm 2` | Đủ điều kiện |
+| `DEMO-HH-06` | Đặng Thị Phương | `Chơn Tâm 1` | Chưa có nhóm thiên tai | Cần xác minh, bỏ qua trong luồng chính | Dùng kỳ Hộ nghèo cho luồng đơn lẻ | Cần xác minh, bỏ qua khi lập đợt |
 
 Lưu ý: rà soát hàng loạt xét **toàn bộ hộ chưa lưu trữ trên site**, không chỉ năm hộ demo. Khi kiểm tra, dùng ô tìm kiếm để lọc các mã bắt đầu bằng `DEMO-HH-`.
 
@@ -129,10 +129,10 @@ Vào **Hộ gia đình → Add Household**. Với mỗi hộ, nhập:
 |---|---|---|---|---|---|---|
 | Mã hộ gia đình | `DEMO-HH-01` | `DEMO-HH-02` | `DEMO-HH-03` | `DEMO-HH-04` | `DEMO-HH-05` | `DEMO-HH-06` |
 | Họ tên chủ hộ | Nguyễn Minh An | Trần Thị Bình | Lê Văn Cường | Phạm Thị Dung | Võ Văn Em | Đặng Thị Phương |
-| Tổ dân phố | `Tổ 01` | `Tổ 01` | `Tổ 02` | `Tổ 03` | Để trống | `Tổ 01` |
-| Địa chỉ | `01 Đường Demo, phường Minh An` | `02 Đường Demo, phường Minh An` | `03 Đường Demo, phường Minh An` | `04 Đường Demo, phường Minh An` | Để trống | `06 Đường Demo, phường Minh An` |
+| Tổ dân phố | `Chơn Tâm 1` | `Chơn Tâm 1` | `Chơn Tâm 2` | `Chơn Tâm 3` | Để trống | `Chơn Tâm 1` |
+| Địa chỉ | `01 Đường Demo, phường Hòa Khánh` | `02 Đường Demo, phường Hòa Khánh` | `03 Đường Demo, phường Hòa Khánh` | `04 Đường Demo, phường Hòa Khánh` | Để trống | `06 Đường Demo, phường Hòa Khánh` |
 | Thu nhập bình quân | `800000` | `900000` | `850000` | `950000` | `700000` | `650000` |
-| Người được giao xác minh | `reviewer@example.com` | `reviewer@example.com` | `reviewer@example.com` | `reviewer@example.com` | `reviewer@example.com` | `reviewer@example.com` |
+| Người xác minh hồ sơ đơn lẻ | Để trống | Để trống | Để trống | Để trống | Để trống | Sau khi lưu hộ, mở lại và chọn `reviewer@example.com` |
 | Đã lưu trữ | Không chọn | Không chọn | Không chọn | Không chọn | Không chọn | Không chọn |
 
 Ở bước tạo hộ, để trống **Công dân làm chủ hộ**. Lưu hộ trước rồi mới thêm công dân.
@@ -141,8 +141,8 @@ Kết quả mong đợi:
 
 - hộ lưu thành công;
 - số thành viên ban đầu bằng `0`;
-- Reviewer được giao hợp lệ;
-- Reviewer khác không được thấy hộ nếu không được giao.
+- danh mục tổ dân phố tìm được theo tên;
+- hồ sơ nhóm và phân loại sẽ đi qua hàng đợi chung. Người xác minh đặt trên hộ 06 chỉ dùng cho luồng hồ sơ đơn lẻ.
 
 ### 4.2. Tạo công dân làm chủ hộ
 
@@ -186,26 +186,40 @@ Sau khi lưu, mở lại hộ. Kết quả mong đợi:
 
 Kết quả mong đợi: số thành viên của `DEMO-HH-01` bằng `2`.
 
-### 4.3. Tạo kỳ phân loại hộ cho `DEMO-HH-06`
+### 4.3. Kiểm tra phân loại và ghi kỳ chính thức cho `DEMO-HH-06`
 
-Mở `DEMO-HH-06` → **Thêm kỳ phân loại**.
+Officer mở hộ đã lưu → **Kiểm tra phân loại hộ**.
 
 | Trường | Dữ liệu |
 |---|---|
-| Hộ gia đình | `DEMO-HH-06` |
-| Phân loại | Hộ nghèo (`Poor Household`) |
+| Bộ chuẩn | **Chuẩn quốc gia 2022–2025 (đô thị)** cho ngày mẫu trong năm 2026 |
 | Kỳ phân loại | `DEMO-2026` |
-| Hiệu lực từ | `2026-01-01` |
-| Hiệu lực đến | `2026-12-31` |
-| Căn cứ phân loại | `Biên bản rà soát hộ nghèo DEMO số 06/2026` |
-| Tệp minh chứng | Có thể để trống khi demo |
-| Ghi chú | `Dữ liệu giả lập phục vụ kiểm thử` |
+| Ngày dữ liệu | Ngày demo, ví dụ `03/12/2026` |
+| Nội dung cần đối chiếu | `Đối chiếu thu nhập 650.000 đồng/người/tháng và ba chỉ số thiếu hụt của hộ 06 theo phiếu giả lập PKS-DEMO-06.` |
 
-Kết quả mong đợi:
+| Chỉ số | Đánh giá |
+|---|---|
+| Việc làm | **Thiếu** |
+| Người phụ thuộc | Không thiếu |
+| Dinh dưỡng | Không thiếu |
+| Bảo hiểm y tế | **Thiếu** |
+| Trình độ giáo dục của người lớn | Không thiếu |
+| Tình trạng đi học của trẻ em | Không thiếu |
+| Chất lượng nhà ở | **Thiếu** |
+| Diện tích nhà ở bình quân | Không thiếu |
+| Nguồn nước sinh hoạt | Không thiếu |
+| Nhà tiêu hợp vệ sinh | Không thiếu |
+| Sử dụng dịch vụ viễn thông | Không thiếu |
+| Phương tiện tiếp cận thông tin | Không thiếu |
 
-- kỳ phân loại xuất hiện trong lịch sử hộ;
-- bản đã lưu không sửa/xóa trực tiếp;
-- thử tạo thêm một kỳ cùng hộ từ `2026-06-01` đến `2026-12-31` phải bị chặn vì chồng lấn.
+1. Bấm **Xem gợi ý phân loại**. Kết quả mong đợi là **Hộ nghèo**, thu nhập `650.000 đ`, ngưỡng `2.000.000 đ/người/tháng` và **thiếu 3/12 chỉ số**. Nếu dùng bộ chuẩn 2027–2030, đánh giá thêm **Dịch vụ số cơ bản** và **Xử lý rác thải** là Không thiếu. Chỉ số **Phương tiện tiếp cận thông tin** được thay bằng chỉ số dịch vụ số, nên số mục của bộ này là 13.
+2. Bấm **Gửi xác minh phân loại**. Ghi mã `VC-…`. Kiểm tra hộ chưa có kỳ phân loại mới.
+3. Reviewer vào **Xác minh dữ liệu → Hàng đợi xác minh → Nhận xác minh** trên đúng hồ sơ. Mở phiếu để kiểm tra bộ chuẩn, thu nhập và các chỉ số tại thời điểm gửi.
+4. Bấm **Ghi kết luận xác minh**, chọn **Xác nhận có căn cứ** và **Hộ nghèo**. Nhập nội dung `Xác nhận thu nhập và ba chỉ số thiếu hụt theo phiếu PKS-DEMO-06`, căn cứ `Phiếu giả lập PKS-DEMO-06 và biên bản BB-DEMO-06`, để trống tệp rồi **Lưu kết luận**.
+5. Officer mở lại hồ sơ `VC-…` đã hoàn tất và bấm **Ghi nhận kỳ phân loại**. Kiểm tra hộ, kỳ, bộ chuẩn, phân loại và căn cứ đã được điền. Nhập hiệu lực `01/01/2026–31/12/2026` hoặc khoảng bao phủ ngày hồ sơ đơn lẻ ở mục 15, rồi **Lưu**. Ghi mã `HC-…`.
+6. Mở hộ và đối chiếu dòng trong **Lịch sử phân loại**. Từ `HC-…` có thể truy ngược `VC-…`; từ hồ sơ xác minh dùng **Xem kỳ phân loại đã ghi nhận**. Thử lưu một kỳ khác bị chồng ngày cho cùng hộ phải nhận thông báo chặn.
+
+Nếu cần minh họa trường hợp chưa đủ dữ liệu, đổi một chỉ số thành **Chưa xác định** và bấm xem gợi ý trước khi gửi. Nếu cần kiểm tra ranh giới cận nghèo, đánh dấu đủ các mục và chỉ giữ hai chỉ số **Thiếu**. Các lần xem gợi ý không tạo kỳ mới.
 
 ---
 
@@ -219,6 +233,7 @@ Officer vào **Danh mục nhóm đối tượng → Add Target Group**.
 |---|---|
 | Mã nhóm | `DEMO_DISASTER_AFFECTED` |
 | Tên nhóm đối tượng | `DEMO Hộ bị ảnh hưởng thiên tai` |
+| Áp dụng cho | Hộ gia đình |
 | Mô tả | `Nhóm giả lập phục vụ demo quy trình xác minh và hỗ trợ` |
 | Đang áp dụng | Chọn |
 
@@ -231,14 +246,14 @@ Với `DEMO-HH-01`, `DEMO-HH-02`, `DEMO-HH-04`, `DEMO-HH-05`:
 1. Officer mở hộ.
 2. Tại **Nhóm đối tượng chính sách của hộ**, bấm **Gửi xác minh nhóm**.
 3. Chọn nhóm `DEMO_DISASTER_AFFECTED`.
-4. Nhập lý do: `Đối chiếu biên bản khảo sát ảnh hưởng thiên tai phục vụ DEMO ngày 09/11/2026`.
-5. Bấm **Gửi cho người xác minh**.
+4. Nhập `Đối chiếu biên bản khảo sát ảnh hưởng thiên tai DEMO-BB-2026 tại ngày chốt.`
+5. Bấm **Gửi vào hàng đợi**.
 
-Kết quả mong đợi: mỗi hộ có một `Verification Case` ở trạng thái **Chờ xác minh**, được giao cho `reviewer@example.com`.
+Mỗi hộ có một `Verification Case` ở trạng thái **Chờ nhận xác minh** và chưa có người nhận. Lưu mã `VC-…` của từng hộ để chọn đúng dòng.
 
 ### 5.3. Reviewer ghi kết luận
 
-Đăng nhập **Reviewer** → **Hồ sơ xác minh**. Reviewer chỉ thấy yêu cầu được giao.
+Đăng nhập **Reviewer**, vào [Hàng đợi xác minh](http://development.localhost:8000/desk/hang-doi-xac-minh), bấm **Nhận xác minh** theo từng mã. Sau khi nhận, hồ sơ ở **Đang xác minh** và có thể mở lại từ **Công việc của tôi → Xem hồ sơ đã nhận**.
 
 #### Hộ 01, 04 và 05 — xác nhận thuộc nhóm
 
@@ -269,27 +284,15 @@ Kết quả mong đợi:
 - kết luận không sửa trực tiếp;
 - Reviewer không thể kết luận hồ sơ được giao cho người khác.
 
-### 5.4. Officer gán nhóm đã xác minh
+### 5.4. Kiểm tra bản gán tự động
 
-Đăng nhập lại Officer. Với hộ 01, 04 và 05:
+Trên hồ sơ đã xác nhận của hộ 01, 04 và 05, bấm **Xem bản gán nhóm**. Đối chiếu đúng hộ, nhóm `DEMO_DISASTER_AFFECTED`, hiệu lực theo ngày Reviewer nhập và liên kết `VC-…`. Đăng nhập Officer, mở lại mỗi hộ và xác nhận lịch sử nhóm đã có dòng mới. Hộ 02 chỉ có kết luận âm, hộ 03 sẽ xử lý ở mục 9.
 
-1. Mở hộ → **Gán nhóm đã xác minh**.
-2. Chọn đúng `Hồ sơ xác minh` vừa hoàn tất.
-3. Hệ thống điền nhóm và khoảng hiệu lực.
-4. Kiểm tra:
-   - Nhóm: `DEMO_DISASTER_AFFECTED`;
-   - Hiệu lực từ: `2026-01-01`;
-   - Hiệu lực đến: `2026-12-31`.
-5. Lưu.
+Mở [Phân nhóm đối tượng](http://development.localhost:8000/desk/phan-nhom-doi-tuong), tìm một mã `TGA-…` vừa ghi nhận. Kết quả cần có **Loại đối tượng** là Hộ gia đình, **Đối tượng** là mã hộ và tên chủ hộ, **Nguồn gán** là Đã xác minh và **Trạng thái** là Đang hiệu lực nếu ngày trên site nằm trong khoảng đã xác nhận.
 
-Không gán nhóm cho hộ 02. Không xử lý hộ 03 ở giai đoạn này.
+### 5.5. Kiểm tra nhóm Công dân
 
-Kết quả mong đợi:
-
-- bản gán nhóm dẫn chiếu hồ sơ xác minh;
-- không thể dùng hồ sơ của hộ khác;
-- không thể mở rộng ngày hiệu lực ngoài thời gian Reviewer xác nhận;
-- lịch sử gán nhóm đã lưu không sửa/xóa trực tiếp.
+Officer mở công dân chủ hộ 01 → **Gửi xác minh nhóm**. Chọn **Người khuyết tật** (`DISABILITY`) và nhập `Đề nghị đối chiếu giấy xác nhận giả lập GXN-DEMO-01.` Reviewer nhận theo mã `VC-…`, chọn **Xác nhận có căn cứ**, điền khoảng hiệu lực bao phủ ngày demo, nội dung `Xác nhận công dân thuộc nhóm Người khuyết tật` và căn cứ `Giấy xác nhận giả lập GXN-DEMO-01`. Lưu rồi kiểm tra bản gán xuất hiện ở **Công dân**. Lịch sử nhóm của hộ chỉ có nhóm thiên tai đã xác minh riêng. Thử tìm nhóm thiên tai của hộ trong ô chọn nhóm Công dân để kiểm tra bộ lọc đúng loại.
 
 ---
 
@@ -333,12 +336,12 @@ Khi phiên bản còn **Bản nháp**, Officer tạo ba `Policy Rule`:
 | Mã điều kiện | `DEMO-AFFECTED` | `DEMO-AREA` | `DEMO-NO-DUP` |
 | Tên điều kiện | Có ghi nhận ảnh hưởng thiên tai | Thuộc địa bàn hỗ trợ | Chưa nhận hỗ trợ trùng |
 | Loại điều kiện | Nhóm đối tượng | Địa bàn cư trú | Khoản hỗ trợ trước đó |
-| Phép kiểm tra | Bằng (`EQ`) | Thuộc một trong (`IN`) | Không có dữ liệu (`NOT_EXISTS`) |
-| Giá trị yêu cầu | `DEMO_DISASTER_AFFECTED` | `Tổ 01,Tổ 02` | Để trống |
+| Phép kiểm tra | Bằng (`EQ`) | Thuộc một trong (`IN`) | Không tồn tại (`NOT_EXISTS`) |
+| Giá trị yêu cầu | `DEMO_DISASTER_AFFECTED` | `Chơn Tâm 1,Chơn Tâm 2` | Để trống |
 | Khi thiếu dữ liệu | Cần xác minh | Cần xác minh | Cần xác minh |
 | Thứ tự kiểm tra | `10` | `20` | `30` |
 | Bắt buộc | Chọn | Chọn | Chọn |
-| Giải thích | `Đối chiếu nhóm đã xác minh` | `Phạm vi DEMO gồm Tổ 01 và Tổ 02` | `Không hỗ trợ trùng trong cùng chương trình` |
+| Giải thích | `Đối chiếu nhóm đã xác minh` | `Phạm vi DEMO gồm Chơn Tâm 1 và Chơn Tâm 2` | `Không hỗ trợ trùng trong cùng chương trình` |
 
 Ý nghĩa nhanh:
 
@@ -347,7 +350,7 @@ Khi phiên bản còn **Bản nháp**, Officer tạo ba `Policy Rule`:
 | `EQ` | Giá trị thực tế phải bằng giá trị yêu cầu |
 | `IN` | Giá trị thực tế phải thuộc một trong các giá trị ngăn cách bằng dấu phẩy |
 | `NOT_EXISTS` | Không được có bản ghi/khoản hỗ trợ trước đó |
-| `NEED_VERIFICATION` | Nếu thiếu dữ liệu thì đưa vào hàng đợi xác minh |
+| `NEED_VERIFICATION` | Đánh dấu kết quả Cần xác minh. Officer mở kết quả và gửi yêu cầu nếu cần |
 
 ### 6.4. Manager kích hoạt phiên bản
 
@@ -375,7 +378,7 @@ Officer vào **Chương trình hỗ trợ → Add Support Program**.
 | Đối tượng nhận hỗ trợ | Hộ gia đình |
 | Nhóm hộ tương thích dữ liệu cũ | Ảnh hưởng thiên tai (`disaster`) |
 | Phiên bản chính sách | `PV-_____` đã kích hoạt |
-| Ngày chốt xét hưởng | `2026-11-09` |
+| Ngày chốt xét hưởng | Ngày demo, ví dụ `2026-12-03` |
 | Ngày bắt đầu | `2026-01-01` |
 | Ngày kết thúc | `2026-12-31` |
 | Hình thức hỗ trợ | Hỗ trợ tiền |
@@ -412,10 +415,10 @@ Tìm từng mã `DEMO-HH-` và đối chiếu:
 
 | Hộ | Kết quả mong đợi | Lý do chính |
 |---|---|---|
-| `DEMO-HH-01` | Đủ điều kiện | Có nhóm hợp lệ, thuộc Tổ 01, chưa hỗ trợ trùng |
+| `DEMO-HH-01` | Đủ điều kiện | Có nhóm hợp lệ, thuộc Chơn Tâm 1, chưa hỗ trợ trùng |
 | `DEMO-HH-02` | Không đủ điều kiện | Reviewer đã xác minh không thuộc nhóm tại ngày chốt |
 | `DEMO-HH-03` | Cần xác minh | Chưa có dữ liệu nhóm và chưa có kết luận âm |
-| `DEMO-HH-04` | Không đủ điều kiện | Có nhóm nhưng Tổ 03 ngoài phạm vi |
+| `DEMO-HH-04` | Không đủ điều kiện | Có nhóm nhưng Chơn Tâm 3 ngoài phạm vi |
 | `DEMO-HH-05` | Cần xác minh | Có nhóm nhưng thiếu địa bàn/địa chỉ |
 
 Mở chi tiết từng kết quả. Kiểm tra bảng:
@@ -438,7 +441,7 @@ Officer mở kết quả của `DEMO-HH-03`:
 4. Vấn đề cần đối chiếu: `Hộ chưa có dữ liệu nhóm tại ngày chốt; đề nghị đối chiếu biên bản khảo sát DEMO.`
 5. Gửi.
 
-Reviewer mở hồ sơ được giao và kết luận:
+Reviewer nhận đúng hồ sơ trong **Hàng đợi xác minh**, rồi ghi kết luận.
 
 | Trường | Dữ liệu |
 |---|---|
@@ -448,7 +451,7 @@ Reviewer mở hồ sơ được giao và kết luận:
 | Nội dung | `Hộ có tên trong biên bản khảo sát ảnh hưởng thiên tai DEMO.` |
 | Căn cứ | `Biên bản DEMO-BB-2026, dòng số 03` |
 
-Officer quay lại `DEMO-HH-03` → **Gán nhóm đã xác minh** → chọn hồ sơ vừa hoàn tất → lưu.
+Sau khi Reviewer lưu, mở **Xem bản gán nhóm** hoặc mở lại hộ `DEMO-HH-03` để thấy nhóm đã được hệ thống gán.
 
 ### 9.2. Hộ 05 — xác minh địa bàn
 
@@ -459,21 +462,21 @@ Officer mở kết quả của `DEMO-HH-05`:
 3. Không chọn nhóm đối tượng.
 4. Vấn đề cần đối chiếu: `Hồ sơ đang thiếu tổ dân phố và địa chỉ tại ngày chốt.`
 
-Reviewer kết luận:
+Reviewer nhận hồ sơ từ hàng đợi rồi ghi kết luận.
 
 | Trường | Dữ liệu |
 |---|---|
 | Kết luận | Xác nhận có căn cứ |
-| Giá trị đã xác minh | `Tổ 02` |
-| Nội dung | `Qua đối chiếu sổ cư trú DEMO, hộ thuộc Tổ 02.` |
+| Giá trị đã xác minh | `Chơn Tâm 2` |
+| Nội dung | `Qua đối chiếu sổ cư trú DEMO, hộ thuộc Chơn Tâm 2.` |
 | Căn cứ | `Sổ cư trú DEMO-SCT-02/2026` |
 
 Officer mở `DEMO-HH-05` và cập nhật dữ liệu nguồn:
 
 | Trường | Dữ liệu |
 |---|---|
-| Tổ dân phố | `Tổ 02` |
-| Địa chỉ | `05 Đường Demo, phường Minh An` |
+| Tổ dân phố | Chọn `Chơn Tâm 2` trong danh mục |
+| Địa chỉ | `05 Đường Demo, phường Hòa Khánh` |
 
 Kết quả mong đợi:
 
@@ -559,7 +562,7 @@ Kết quả mong đợi:
 
 1. Kiểm tra chương trình, lần rà soát, danh sách và tổng tiền.
 2. Bấm **Phê duyệt đợt**.
-3. Ý kiến: `Đồng ý phê duyệt danh sách và mức hỗ trợ theo kết quả rà soát, xác minh và biên bản DEMO.`
+3. Nhập ý kiến `Đồng ý phê duyệt danh sách và mức hỗ trợ theo kết quả rà soát, xác minh và biên bản DEMO.`
 4. Xác nhận.
 
 Kết quả mong đợi:
@@ -587,10 +590,10 @@ Mở từng khoản **Chờ chi** và bấm **Xác nhận đã chi**:
 
 | Trường | Dữ liệu mẫu |
 |---|---|
-| Ghi chú xác nhận chi | `Đã đối chiếu danh sách được duyệt và ghi nhận chi trả trong buổi DEMO ngày 09/11/2026.` |
+| Ghi chú xác nhận chi | `Đã đối chiếu danh sách được duyệt và ghi nhận chi trả trong buổi DEMO.` |
 | Tệp biên nhận | Có thể để trống hoặc dùng tệp giả lập |
 
-Nên xác nhận hai khoản trước, mở báo cáo để cho thấy cả **Đã chi** và **Chờ chi**. Sau đó xác nhận khoản cuối để kết thúc vòng.
+Xác nhận khoản của hộ 01 và 03 trước, mỗi khoản `2.000.000 đ`. Giữ khoản `1.500.000 đ` của hộ 05 ở **Chờ chi** để đối chiếu báo cáo. Sau đó xác nhận khoản cuối để kết thúc vòng.
 
 Kết quả mong đợi:
 
@@ -615,7 +618,13 @@ Kiểm tra:
 | Theo tháng | Khoản đã chi được nhóm theo tháng xác nhận |
 | Theo chương trình | Có dòng `DEMO Hỗ trợ hộ ảnh hưởng thiên tai 2026` |
 
-Nếu xác nhận 2/3 khoản, báo cáo phải thể hiện đồng thời tiền đã chi và tiền chờ chi. Bấm **Làm mới** sau mỗi thay đổi.
+Bấm **Làm mới** sau mỗi thay đổi và đối chiếu đúng dòng của **chương trình demo**, vì các ô tổng hợp còn cộng các chương trình khác trên site.
+
+| Thời điểm | Đã duyệt | Đã chi | Chờ chi | Số khoản đã chi |
+|---|---:|---:|---:|---:|
+| Vừa duyệt đợt | 5.500.000 đ | 0 đ | 5.500.000 đ | 0 |
+| Đã xác nhận hộ 01 và 03 | 5.500.000 đ | 4.000.000 đ | 1.500.000 đ | 2 |
+| Đã xác nhận thêm hộ 05 | 5.500.000 đ | 5.500.000 đ | 0 đ | 3 |
 
 ---
 
@@ -634,12 +643,12 @@ Officer tạo chương trình:
 | Đối tượng | Hộ gia đình |
 | Nhóm hộ | Hộ nghèo (`poor`) |
 | Ngày bắt đầu / kết thúc | `2026-01-01` / `2026-12-31` |
-| Ngày chốt | `2026-11-09` |
+| Ngày chốt | Ngày demo, ví dụ `2026-12-03` |
 | Hình thức | Hỗ trợ tiền |
 | Mức hỗ trợ | `1000000` |
 | Đang triển khai | Chọn |
 
-Luồng đơn lẻ không cần chạy rà soát hàng loạt cho phần test này.
+Để trống **Phiên bản chính sách**. Dùng kỳ **Hộ nghèo** đã ghi ở mục 4.3 và kiểm tra ngày hồ sơ nằm trong hiệu lực của kỳ.
 
 ### 15.2. Tạo hồ sơ hỗ trợ
 
@@ -651,7 +660,7 @@ Officer vào **Hồ sơ hỗ trợ đơn lẻ → Add Support Application**:
 | Đối tượng | Hộ gia đình |
 | Hộ | `DEMO-HH-06` |
 | Chương trình | `DEMO-LEGACY-POOR-2026` |
-| Ngày hồ sơ | `2026-11-09` |
+| Ngày hồ sơ | Ngày demo, ví dụ `2026-12-03` |
 | Số tiền đề nghị | `1000000` |
 | Lý do đề nghị | `Đề nghị hỗ trợ hộ nghèo theo dữ liệu DEMO` |
 
@@ -665,7 +674,7 @@ Lưu rồi thực hiện workflow:
 | Manager | Chờ lãnh đạo duyệt | Số tiền `1000000`; ý kiến `Đồng ý theo hồ sơ DEMO`; `Approve` | Đã phê duyệt |
 | Finance | Đã phê duyệt | Ghi chú `Đã ghi nhận chi trả hồ sơ đơn lẻ DEMO`; `Mark as Paid` | Đã xác nhận chi |
 
-Kiểm tra thêm: Reviewer phải là người được giao trên `DEMO-HH-06`.
+Reviewer mở **Hồ sơ hỗ trợ đơn lẻ** hoặc tìm hồ sơ từ **Công việc của tôi**. Nếu hồ sơ chưa hiện, Officer mở lại `DEMO-HH-06` và kiểm tra **Người xác minh hồ sơ đơn lẻ**. Luồng này dùng phân công đã lưu trên hộ.
 
 ---
 
@@ -677,14 +686,17 @@ Kiểm tra thêm: Reviewer phải là người được giao trên `DEMO-HH-06`.
 
 - [ ] Thấy Hộ gia đình, Công dân, Chương trình, Rà soát, Kết quả, Hồ sơ xác minh, Đợt trình.
 - [ ] Tạo/sửa hộ và công dân.
-- [ ] Gửi yêu cầu xác minh.
+- [ ] Kiểm tra phân loại và gửi yêu cầu. Sau khi Reviewer xác nhận, ghi được kỳ chính thức với ngày hiệu lực.
+- [ ] Gửi xác minh nhóm và xem bản gán tự động trên đúng hộ/công dân.
+- [ ] Menu hàng đợi Reviewer và thao tác nhận hồ sơ dành cho tài khoản Người xác minh.
 - [ ] Không có nút ghi kết luận Reviewer.
 - [ ] Không có nút phê duyệt đợt của Manager.
 - [ ] Không có nút xác nhận đã chi của Finance.
 
 ### Reviewer
 
-- [ ] Chỉ thấy hộ và hồ sơ xác minh được giao.
+- [ ] Thấy mã hồ sơ chờ nhận trong hàng đợi; sau khi nhận mới mở được chi tiết hồ sơ đó.
+- [ ] Xem được phiếu phân loại với dữ liệu gửi ban đầu và hồ sơ gốc liên quan.
 - [ ] Không tạo/sửa dữ liệu hộ, công dân hoặc nhóm.
 - [ ] Có nút **Ghi kết luận xác minh** trên hồ sơ được giao.
 - [ ] Không mở được hồ sơ xác minh được giao cho Reviewer khác bằng URL trực tiếp.
@@ -713,10 +725,11 @@ Kiểm tra thêm: Reviewer phải là người được giao trên `DEMO-HH-06`.
 | Tạo công dân trước khi có hộ | Bị yêu cầu chọn hộ |
 | Tạo hai chủ hộ trong cùng hộ | Bị chặn |
 | Tạo hai kỳ phân loại chồng nhau | Bị chặn |
-| Gán nhóm không có hồ sơ xác minh | Bị chặn |
-| Dùng hồ sơ xác minh của hộ khác để gán nhóm | Bị chặn |
-| Gán ngày ngoài khoảng Reviewer xác nhận | Bị chặn |
-| Đổi Reviewer khi hộ còn hồ sơ xác minh đang chờ | Bị chặn |
+| Gửi lại cùng nhóm, đối tượng và ngày khi yêu cầu trước còn mở | Bị chặn |
+| Hai Reviewer cùng bấm nhận một hồ sơ | Chỉ một người nhận thành công |
+| Reviewer chọn ngày hiệu lực nhóm không bao phủ ngày dữ liệu | Bị chặn |
+| Reviewer kết luận Chưa đủ căn cứ hoặc Xác nhận không thuộc | Lưu kết luận; số bản gán mới bằng 0 |
+| Gửi phiếu phân loại khi thu nhập hộ bằng 0 và chưa xác nhận | Yêu cầu cập nhật hoặc xác nhận thu nhập trên hồ sơ hộ |
 | Reviewer kết luận hồ sơ người khác | Bị từ chối quyền |
 | Kích hoạt phiên bản không có quy tắc | Bị chặn |
 | Officer kích hoạt phiên bản chính sách | Bị từ chối quyền |
@@ -734,7 +747,7 @@ Kiểm tra thêm: Reviewer phải là người được giao trên `DEMO-HH-06`.
 | Thời lượng | Nội dung trình bày |
 |---|---|
 | 1 phút | Đăng nhập Officer, giới thiệu trang công việc và menu theo vai trò |
-| 2 phút | Mở hộ 01, công dân, lịch sử phân loại/nhóm và hồ sơ xác minh |
+| 2 phút | Mở hộ 06, hồ sơ xác minh phân loại và kỳ chính thức; mở hộ 01 để xem nhóm tự gán |
 | 2 phút | Mở chính sách, phiên bản và ba quy tắc; giải thích `EQ`, `IN`, `NOT_EXISTS` |
 | 3 phút | Mở lần rà soát 1, lọc ba kết quả, mở chi tiết lý do |
 | 2 phút | Mở hồ sơ xác minh hộ 03/05 và so sánh với lần rà soát 2 |
@@ -760,7 +773,7 @@ Thông điệp nên nhấn mạnh:
 | 2 | Kỳ phân loại hộ | | ☐ Đạt ☐ Không đạt | | |
 | 3 | Gửi yêu cầu xác minh | | ☐ Đạt ☐ Không đạt | | |
 | 4 | Reviewer ghi kết luận | | ☐ Đạt ☐ Không đạt | | |
-| 5 | Gán nhóm đã xác minh | | ☐ Đạt ☐ Không đạt | | |
+| 5 | Tự gán nhóm và tra lịch sử theo mã TGA | | ☐ Đạt ☐ Không đạt | | |
 | 6 | Tạo/kích hoạt chính sách | | ☐ Đạt ☐ Không đạt | | |
 | 7 | Rà soát lần 1 | | ☐ Đạt ☐ Không đạt | | |
 | 8 | Xử lý cần xác minh | | ☐ Đạt ☐ Không đạt | | |
@@ -781,9 +794,11 @@ Thông điệp nên nhấn mạnh:
 | Không thấy giao diện/schema mới | Chạy `bench --site development.localhost migrate`, `clear-cache`, đăng nhập lại và `Ctrl + Shift + R` |
 | `docker: command not found` | Bạn đang ở trong container; chạy trực tiếp lệnh `bench ...` |
 | `ERR_CONNECTION_REFUSED` | Kiểm tra Docker/Dev Container và tiến trình `bench start` |
-| Reviewer không thấy hộ | Kiểm tra trường **Người được giao xác minh** trên hộ |
-| Không gửi được yêu cầu xác minh | Hộ chưa có Reviewer hợp lệ hoặc đã có yêu cầu cùng nội dung đang chờ |
-| Không gán được nhóm | Chưa chọn hồ sơ `COMPLETED + CONFIRMED`, sai đối tượng/nhóm hoặc ngày vượt khoảng xác minh |
+| Reviewer không thấy yêu cầu mới trong danh sách hồ sơ đã nhận | Mở **Hàng đợi xác minh**, bấm **Làm mới** và tìm theo mã `VC-…`. Nếu người khác đã nhận, yêu cầu rời hàng đợi |
+| Reviewer không thấy hồ sơ đơn lẻ | Kiểm tra **Người xác minh hồ sơ đơn lẻ** trên hộ và trạng thái hồ sơ đã tiếp nhận |
+| Không gửi được yêu cầu xác minh nhóm | Kiểm tra nhóm đang áp dụng đúng loại hộ/công dân và xem có yêu cầu trùng đang chờ hay không |
+| Chưa có bản gán nhóm | Kiểm tra kết luận là **Xác nhận có căn cứ**, khoảng hiệu lực bao phủ ngày dữ liệu và hồ sơ đã lưu thành công |
+| Chưa thấy kỳ phân loại mới | Officer mở hồ sơ xác minh đã hoàn tất, bấm **Ghi nhận kỳ phân loại**, điền ngày hiệu lực và lưu |
 | Không kích hoạt được phiên bản | Chưa có quy tắc, chính sách đang tắt, chồng khoảng hiệu lực hoặc tài khoản không phải Manager |
 | Kết quả demo nhiều hơn 5 hộ | Đây là đúng: hệ thống rà soát toàn bộ hộ chưa lưu trữ; dùng ô tìm `DEMO-HH-` |
 | Không lập được đợt | Chưa chọn dòng đủ điều kiện hoặc kết quả đã nằm trong đợt đang trình/đã duyệt |
@@ -797,6 +812,7 @@ Một vòng được xem là hoàn tất khi:
 
 - [ ] Có dữ liệu hộ và công dân giả lập đầy đủ.
 - [ ] Có hồ sơ xác minh với kết luận và căn cứ.
+- [ ] Phiếu phân loại hộ 06 dẫn đến kỳ chính thức có hiệu lực vào ngày hồ sơ đơn lẻ.
 - [ ] Bản gán nhóm mới dẫn chiếu kết luận xác minh.
 - [ ] Chính sách có phiên bản `ACTIVE` và đủ ba quy tắc.
 - [ ] Có hai lần rà soát để chứng minh lịch sử và thay đổi sau xác minh.
@@ -804,6 +820,7 @@ Một vòng được xem là hoàn tất khi:
 - [ ] Đợt được Manager phê duyệt.
 - [ ] Khoản chi được Finance xác nhận.
 - [ ] Báo cáo thể hiện đúng đã duyệt, đã chi và chờ chi.
+- [ ] Hộ 06 đi hết workflow đơn lẻ đến trạng thái Đã xác nhận chi.
 - [ ] Bốn tài khoản chỉ thấy và thực hiện đúng chức năng của mình.
 
 Không đưa database, thư mục `sites`, backup, tài khoản thật, mật khẩu hoặc giấy tờ người dân lên Git.

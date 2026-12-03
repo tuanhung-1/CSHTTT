@@ -37,9 +37,9 @@ class TestWardWorkflow(unittest.TestCase):
 			).insert(ignore_permissions=True)
 			self.users[role] = user.name
 		self.household = frappe.get_doc(
-			{"doctype": "Household", "head_name": "Test Household", "assigned_verifier": self.users[VERIFIER]}
+			{"doctype": "Household", "head_name": "Test Household", "average_income": 1_500_000, "assigned_verifier": self.users[VERIFIER]}
 		).insert()
-		self.other = frappe.get_doc({"doctype": "Household", "head_name": "Unassigned Household"}).insert()
+		self.other = frappe.get_doc({"doctype": "Household", "head_name": "Unassigned Household", "average_income": 1_500_000}).insert()
 
 	def tearDown(self):
 		frappe.set_user("Administrator")

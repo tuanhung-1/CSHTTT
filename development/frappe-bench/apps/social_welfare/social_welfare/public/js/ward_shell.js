@@ -1,6 +1,6 @@
 (() => {
     const wardModule = "Social Welfare";
-    const wardPages = new Set(["an-sinh-xa-hoi", "bao-cao-tai-chinh"]);
+    const wardPages = new Set(["an-sinh-xa-hoi", "bao-cao-tai-chinh", "hang-doi-xac-minh", "phan-nhom-doi-tuong"]);
     const roleLabels = {
         "Social Welfare Officer": "Cán bộ an sinh",
         "Social Welfare Reviewer": "Người xác minh",

@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import now_datetime
 
 from social_welfare.eligibility import screen_program
+from social_welfare.social_welfare.doctype.target_group_assignment.target_group_assignment import ensure_verified_assignment
 
 
 PROGRAM = "TEST-CN-20261109"
@@ -67,6 +68,7 @@ def seed_batch_demo():
 			frappe.get_doc({
 				"doctype": "Household", "household_code": code, "head_name": head,
 				"residential_group": group, "address": "Địa chỉ TEST, phường kiểm thử",
+				"average_income": 1_500_000,
 			}).insert()
 			created["households"].append(code)
 	for code, full_name, household, relationship, target_group, valid_to in CITIZENS:
@@ -81,12 +83,10 @@ def seed_batch_demo():
 			"valid_from": START, "valid_to": valid_to,
 		}):
 			verification_case = ensure_verified_group(code, target_group, valid_to)
-			assignment = frappe.get_doc({
-				"doctype": "Target Group Assignment", "citizen": code,
-				"target_group": target_group, "verification_case": verification_case,
-				"valid_from": START, "valid_to": valid_to,
-			}).insert()
-			created["assignments"].append(assignment.name)
+			verification = frappe.get_doc("Verification Case", verification_case)
+			assignment = ensure_verified_assignment(verification)
+			verification.db_set("result_assignment", assignment, update_modified=False)
+			created["assignments"].append(assignment)
 	run_name = screen_program(PROGRAM)
 	rows = frappe.get_all("Eligibility Result", filters={"eligibility_run": run_name},
 		fields=["citizen", "result_status", "reason_summary"], limit=1000)

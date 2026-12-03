@@ -1,4 +1,4 @@
-> **Dự án Social Welfare (Frappe/ERPNext):** xem [hướng dẫn một vòng với dữ liệu mẫu](HUONG_DAN_MOT_VONG.md), [hướng dẫn code-first](CODE_FIRST.md) và [tài liệu bàn giao](PROJECT_HANDOFF.md). Nhánh bàn giao của nhóm là `thang`; phần bên dưới là tài liệu gốc của Frappe Docker.
+> **An sinh xã hội phường** chạy trên ERPNext/Frappe và MariaDB. Xem [bộ tài liệu dự án](docs/an-sinh-xa-hoi/README.md), [hướng dẫn cập nhật code](docs/an-sinh-xa-hoi/CODE_FIRST.md) và [kịch bản demo toàn bộ luồng](docs/an-sinh-xa-hoi/HUONG_DAN_DEMO_VA_TEST_TOAN_BO.md). Nhánh của nhóm là `thang`. Bên dưới là tài liệu Frappe Docker.
 
 <div align="center">
   <img src="docs/public/frappe-docker.png" alt="Frappe Docker" width="80" />

@@ -10,13 +10,17 @@
             title: "Công dân",
             columns: ["citizen_code", "household", "relationship"],
         },
+        "Residential Group": {
+            title: "Tổ dân phố",
+            columns: ["group_code", "is_active"],
+        },
         "Household Classification": {
             title: "Lịch sử phân loại hộ",
             columns: ["household", "classification", "period", "valid_from"],
         },
         "Target Group": {
             title: "Danh mục nhóm đối tượng",
-            columns: ["group_name", "is_active"],
+            columns: ["beneficiary_type", "is_active"],
         },
         "Target Group Assignment": {
             title: "Phân nhóm đối tượng",

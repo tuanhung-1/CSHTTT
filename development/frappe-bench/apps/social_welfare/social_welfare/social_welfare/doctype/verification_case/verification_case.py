@@ -11,6 +11,8 @@ class VerificationCase(Document):
 			frappe.throw("Hồ sơ xác minh phải gắn với đúng một hộ hoặc công dân.")
 		if self.question_type == "TARGET_GROUP" and not self.target_group:
 			frappe.throw("Cần chọn nhóm đối tượng để xác minh.")
+		if self.status == "IN_REVIEW" and not self.assigned_reviewer:
+			frappe.throw("Hồ sơ đang xác minh phải có người nhận.")
 		if self.status == "COMPLETED" and not all((self.conclusion, self.finding, self.basis, self.completed_by, self.completed_at)):
 			frappe.throw("Kết luận xác minh cần có nội dung, căn cứ và người xác minh.")
 		if self.status == "COMPLETED" and self.conclusion == "CONFIRMED" and self.question_type == "TARGET_GROUP":

@@ -4,6 +4,13 @@
     const activeLabel = value => Number(value) ? "Đang áp dụng" : "Ngừng áp dụng";
     const archivedLabel = value => Number(value) ? "Đã lưu trữ" : "";
     const field = (label, value) => ({label, value});
+    const assignmentStatus = doc => {
+        if (doc.status === "VOID") return "VOID";
+        if (!doc.valid_from || !doc.valid_to) return "Chưa rõ hiệu lực";
+        const today = frappe.datetime.get_today();
+        if (doc.valid_from > today) return "Chưa đến hiệu lực";
+        return doc.valid_to < today ? "Hết hiệu lực" : "Đang hiệu lực";
+    };
 
     const records = {
         "Household": {
@@ -48,8 +55,9 @@
             newTitle: "Gán nhóm đối tượng",
             summary: doc => ({
                 title: doc.target_group,
-                statusValue: doc.status,
+                statusValue: assignmentStatus(doc),
                 meta: [doc.citizen ? field("Công dân", doc.citizen) : field("Hộ gia đình", doc.household),
+                    field("Nguồn gán", doc.verification_case ? "Đã xác minh" : "Dữ liệu cũ"),
                     field("Hồ sơ xác minh", doc.verification_case),
                     field("Hiệu lực từ", date(doc.valid_from)), field("Hiệu lực đến", date(doc.valid_to))],
             }),

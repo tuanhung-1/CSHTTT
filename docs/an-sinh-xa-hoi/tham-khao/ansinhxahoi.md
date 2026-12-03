@@ -1,8 +1,8 @@
+# Ghi chú yêu cầu ban đầu
+
+Tài liệu này ghi lại các nhận xét và đề xuất lúc khảo sát dự án. Xem [tổng quan nghiệp vụ hiện tại](../TONG_QUAN_CHUC_NANG_VA_LUONG_VAI_TRO.md) và [kịch bản demo](../HUONG_DAN_DEMO_VA_TEST_TOAN_BO.md) để thao tác.
+
 1. **Household và citizen**
-
-![](data:image/png;base64...)
-
-![](data:image/png;base64...)
 
 đạt tên chủ hộ và tên trong trong citizen khác nhau cũng được mặc dù là chủ hộ.
 
@@ -282,5 +282,3 @@ Mục đích: Quản lý việc chi tiền hoặc cấp phát hiện vật cho c
 | receipt\_file | Attach | Không | Minh chứng nhận hỗ trợ |
 
 Quy tắc xử lý: Chỉ được tạo khoản chi trả từ danh sách đã được phê duyệt. Mỗi khoản chi gắn với một đối tượng và phải kiểm tra chống chi trùng theo chương trình, kỳ hỗ trợ và loại hỗ trợ. Chỉ bản ghi PAID mới được tính vào số đã chi thực tế.
-
-![](data:image/png;base64...)

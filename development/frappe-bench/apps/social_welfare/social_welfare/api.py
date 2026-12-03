@@ -1,10 +1,13 @@
 import frappe
+from frappe.utils import cint, getdate
 
 from social_welfare import has_app_permission
 from social_welfare.permissions import FINANCE, LEADER, OFFICER, VERIFIER, is_admin
 from social_welfare.social_welfare.doctype.household_classification.household_classification import (
 	get_effective_classification,
 )
+from social_welfare.social_welfare.doctype.target_group_assignment.target_group_assignment import lock_group_subject
+from social_welfare.verification import OPEN_STATUSES
 
 
 @frappe.whitelist()
@@ -24,6 +27,8 @@ def household_history(household):
 				"valid_from",
 				"valid_to",
 				"basis",
+				"verification_case",
+				"classification_standard",
 				"is_legacy",
 				"is_void",
 				"void_reason",
@@ -42,7 +47,64 @@ def target_group_history(beneficiary_type, name):
 	if not frappe.has_permission("Target Group Assignment", "read"):
 		frappe.throw("Bạn không có quyền xem nhóm đối tượng.", frappe.PermissionError)
 	field = "household" if beneficiary_type == "Household" else "citizen"
-	return frappe.get_list("Target Group Assignment", filters={field: name}, fields=["name", "target_group", "verification_case", "valid_from", "valid_to", "status", "void_reason"], order_by="valid_from desc", limit=100)
+	rows = frappe.get_list("Target Group Assignment", filters={field: name}, fields=["name", "target_group", "verification_case", "valid_from", "valid_to", "status", "void_reason"], order_by="valid_from desc", limit=100)
+	if rows:
+		groups = frappe.get_list("Target Group", filters={"name": ["in", sorted({row.target_group for row in rows})]}, fields=["name", "group_name"], limit=100)
+		labels = {group.name: group.group_name for group in groups}
+		for row in rows:
+			row.target_group_name = labels.get(row.target_group)
+	annotate_assignments(rows)
+	return rows
+
+
+def annotate_assignments(rows):
+	today = getdate()
+	for row in rows:
+		row.source_label = "Đã xác minh" if row.verification_case else "Dữ liệu cũ"
+		if row.status == "VOID":
+			row.validity_label = "Đã hủy"
+		elif not row.valid_from or not row.valid_to:
+			row.validity_label = "Chưa rõ hiệu lực"
+		elif today < getdate(row.valid_from):
+			row.validity_label = "Chưa đến hiệu lực"
+		elif today > getdate(row.valid_to):
+			row.validity_label = "Hết hiệu lực"
+		else:
+			row.validity_label = "Đang hiệu lực"
+
+
+@frappe.whitelist()
+def target_group_assignments(start=0, assignment_code=None):
+	if not frappe.has_permission("Target Group Assignment", "read"):
+		frappe.throw("Bạn không có quyền xem phân nhóm đối tượng.", frappe.PermissionError)
+	filters = {"name": assignment_code.strip()} if assignment_code and assignment_code.strip() else {}
+	page_length = 25
+	rows = frappe.get_list(
+		"Target Group Assignment", filters=filters,
+		fields=["name", "citizen", "household", "target_group", "verification_case", "valid_from", "valid_to", "status"],
+		order_by="creation desc, name desc", start=max(0, cint(start)), page_length=page_length + 1,
+	)
+	visible = rows[:page_length]
+	labels = {}
+	for doctype, field, label in (
+		("Target Group", "target_group", "group_name"),
+		("Citizen", "citizen", "full_name"),
+		("Household", "household", "head_name"),
+	):
+		names = sorted({row[field] for row in visible if row[field]})
+		labels[field] = {
+			item.name: item[label]
+			for item in frappe.get_all(doctype, filters={"name": ["in", names]}, fields=["name", label])
+		} if names else {}
+	for row in visible:
+		row.group_name = labels["target_group"].get(row.target_group) or row.target_group
+		row.subject_type = "Công dân" if row.citizen else "Hộ gia đình"
+		row.subject = (
+			labels["citizen"].get(row.citizen) or row.citizen if row.citizen
+			else " · ".join(filter(None, [row.household, labels["household"].get(row.household)]))
+		)
+	annotate_assignments(visible)
+	return {"rows": visible, "has_more": len(rows) > page_length, "page_length": page_length}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -53,6 +115,8 @@ def void_target_group_assignment(name, reason):
 		frappe.throw("Cần nhập lý do hủy hiệu lực.")
 	doc = frappe.get_doc("Target Group Assignment", name)
 	doc.check_permission("read")
+	lock_group_subject("Citizen" if doc.citizen else "Household", doc.citizen or doc.household)
+	doc = frappe.get_doc("Target Group Assignment", name, for_update=True)
 	if doc.status != "ACTIVE":
 		frappe.throw("Bản gán nhóm không còn hiệu lực.")
 	doc.status, doc.void_reason = "VOID", reason.strip()
@@ -134,7 +198,7 @@ def dashboard():
 			("Công dân", "Citizen", {"is_archived": 0}),
 			("Chương trình", "Support Program", {"is_archived": 0}),
 			("Đợt cần hoàn thiện", "Approval Batch", {"status": ["in", ["DRAFT", "RETURNED"]]}),
-			("Hồ sơ chờ xác minh", "Verification Case", {"status": "AWAITING_REVIEW"}),
+			("Hồ sơ chờ xác minh", "Verification Case", {"status": ["in", OPEN_STATUSES]}),
 		], [
 			("Đợt trình cần hoàn thiện", "Approval Batch", {"status": ["in", ["DRAFT", "RETURNED"]]}),
 		], [
@@ -146,20 +210,21 @@ def dashboard():
 		]),
 		(VERIFIER, "Hồ sơ được giao xác minh", [
 			("Hộ được giao", "Household", {"is_archived": 0}),
-			("Hồ sơ cần kết luận", "Verification Case", {"status": "AWAITING_REVIEW"}),
+			("Hồ sơ cần kết luận", "Verification Case", {"status": "IN_REVIEW", "assigned_reviewer": frappe.session.user}),
 			("Hồ sơ đơn lẻ cần xác minh", "Support Application", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
 		], [
-			("Yêu cầu xác minh được giao", "Verification Case", {"status": "AWAITING_REVIEW"}),
+			("Hồ sơ đã nhận", "Verification Case", {"status": "IN_REVIEW", "assigned_reviewer": frappe.session.user}),
 			("Hồ sơ đơn lẻ được giao", "Support Application", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
 		], [
-			("Xem yêu cầu xác minh", "Verification Case", "list", {"status": "AWAITING_REVIEW"}),
+			("Mở hàng đợi xác minh", "hang-doi-xac-minh", "page", {}),
+			("Xem hồ sơ đã nhận", "Verification Case", "list", {"status": "IN_REVIEW", "assigned_reviewer": frappe.session.user}),
 			("Xem hộ được giao", "Household", "list", {}),
 			("Xem hồ sơ cần xác minh", "Support Application", "list", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
 		]),
 		(LEADER, "Công việc chờ lãnh đạo quyết định", [
 			("Đợt chờ phê duyệt", "Approval Batch", {"status": "SUBMITTED"}),
 			("Chính sách đang soạn", "Policy Version", {"status": "DRAFT"}),
-			("Hồ sơ xác minh đang chờ", "Verification Case", {"status": "AWAITING_REVIEW"}),
+			("Hồ sơ xác minh đang chờ", "Verification Case", {"status": ["in", OPEN_STATUSES]}),
 		], [
 			("Đợt trình chờ quyết định", "Approval Batch", {"status": "SUBMITTED"}),
 			("Hồ sơ đơn lẻ chờ duyệt", "Support Application", {"workflow_state": "Pending Approval"}),

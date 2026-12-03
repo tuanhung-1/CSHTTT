@@ -1,4 +1,7 @@
 frappe.ui.form.on("Support Program", {
+    setup(frm) {
+        frm.set_query("target_group_ref", () => wardUI.targetGroupQuery(frm.doc.beneficiary_type));
+    },
     refresh(frm) {
         const individual = frm.doc.beneficiary_type === "Citizen";
         frm.toggle_display("target_group_ref", individual);

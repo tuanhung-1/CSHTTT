@@ -9,11 +9,11 @@
         NOT_RUN: "Chưa rà soát", QUEUED: "Đang chờ rà soát", RUNNING: "Đang rà soát", COMPLETED: "Đã hoàn tất",
         SUBMITTED: "Đã trình lãnh đạo", APPROVED: "Đã phê duyệt", REJECTED: "Đã từ chối", RETURNED: "Yêu cầu bổ sung",
         SELECTED: "Được chọn", REMOVED: "Đã loại khỏi đợt", PENDING: "Chờ chi", PAID: "Đã chi", FAILED: "Thất bại", CANCELLED: "Đã hủy",
-        AWAITING_REVIEW: "Chờ xác minh", CONFIRMED: "Đã xác nhận", NOT_CONFIRMED: "Không xác nhận", INSUFFICIENT: "Chưa đủ căn cứ",
+        AWAITING_REVIEW: "Chờ nhận xác minh", IN_REVIEW: "Đang xác minh", CONFIRMED: "Đã xác nhận", NOT_CONFIRMED: "Không xác nhận", INSUFFICIENT: "Chưa đủ căn cứ",
         Draft: "Nháp", Submitted: "Đã tiếp nhận", Reviewing: "Đang xác minh", "Pending Approval": "Chờ lãnh đạo duyệt",
         Returned: "Yêu cầu bổ sung", Approved: "Đã phê duyệt", Rejected: "Đã từ chối", Paid: "Đã xác nhận chi",
         poor: "Hộ nghèo", near_poor: "Hộ cận nghèo", disaster: "Ảnh hưởng thiên tai", policy: "Diện chính sách", other: "Khác",
-        "Poor Household": "Hộ nghèo", "Near-poor Household": "Hộ cận nghèo", EXISTING: "Đã có khoản hỗ trợ",
+        "Poor Household": "Hộ nghèo", "Near-poor Household": "Hộ cận nghèo", Normal: "Không thuộc hộ nghèo/cận nghèo", EXISTING: "Đã có khoản hỗ trợ",
         Normal: "Không thuộc hộ nghèo/cận nghèo",
         Male: "Nam", Female: "Nữ", Other: "Khác", Head: "Chủ hộ", Spouse: "Vợ hoặc chồng",
         Child: "Con", Parent: "Cha hoặc mẹ",
@@ -23,6 +23,7 @@
         "Policy Version": ["status"],
         "Policy Rule": ["condition_type", "operator", "missing_behavior"],
         "Citizen": ["gender", "relationship"],
+        "Target Group": ["beneficiary_type"],
         "Household Classification": ["classification"],
         "Support Program": ["beneficiary_type", "target_group", "support_type", "screening_status"],
         "Target Group Assignment": ["status"],
@@ -39,6 +40,12 @@
     const reason = value => String(value || "").replace(/\b(PASS|FAIL|UNKNOWN)\b/g, code => label(code));
     const escape = value => frappe.utils.escape_html(String(value == null ? "" : value));
     const displayValue = value => String(value || "").split(",").map(part => label(part.trim())).join(", ") || "Chưa có dữ liệu";
+    const targetGroupQuery = beneficiaryType => ({
+        filters: {
+            is_active: 1,
+            beneficiary_type: beneficiaryType === "Both" ? ["in", ["Household", "Citizen"]] : beneficiaryType || "",
+        },
+    });
     const steps = ["Cấu hình", "Rà soát", "Lập đợt trình", "Lãnh đạo duyệt", "Chi trả"];
 
     function overview({eyebrow, title, description, statusValue, meta = [], active}) {
@@ -108,7 +115,7 @@
     }
 
     const workflowForms = new Set(["Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Approval Batch", "Disbursement"]);
-    window.wardUI = {label, ruleOperator, reason, displayValue, escape, overview, metric, status, localizeForm, mountActions};
+    window.wardUI = {label, ruleOperator, reason, displayValue, escape, overview, metric, status, localizeForm, mountActions, targetGroupQuery};
     $(document).on("form-refresh.ward-ui", (_event, frm) => {
         if (!frm) return;
         localizeForm(frm);

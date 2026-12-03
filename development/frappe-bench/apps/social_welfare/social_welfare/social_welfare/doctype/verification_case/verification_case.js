@@ -7,27 +7,37 @@ frappe.ui.form.on("Verification Case", {
         const e = wardUI.escape;
         const subject = frm.doc.citizen || frm.doc.household;
         const closed = frm.doc.status === "COMPLETED";
+        const assigned = Boolean(frm.doc.assigned_reviewer);
+        const assessment = frm.doc.classification_snapshot ? JSON.parse(frm.doc.classification_snapshot) : null;
+        frm.fields_dict.ward_classification_assessment.$wrapper.html(assessment ? wardClassification.render(assessment) : "");
+        let description = "Yêu cầu đang ở hàng đợi chung và sẽ được người xác minh nhận.";
+        if (assigned) description = "Đối chiếu hồ sơ gốc trước khi ghi kết luận và căn cứ.";
+        if (closed) description = frm.doc.result_assignment
+            ? "Kết luận đã lưu và nhóm đối tượng đã được ghi nhận theo khoảng hiệu lực xác nhận."
+            : "Kết luận và căn cứ đã được lưu trong hồ sơ xác minh.";
         frm.fields_dict.ward_case_summary.$wrapper.html(wardUI.overview({
             eyebrow: "Hồ sơ xác minh",
             title: frm.doc.name,
             statusValue: frm.doc.status,
-            description: closed
-                ? "Kết luận đã được lưu. Cán bộ dùng kết luận để cập nhật dữ liệu nguồn hoặc gán nhóm trước khi rà soát lại."
-                : "Đối chiếu hồ sơ gốc trước khi ghi kết luận và căn cứ.",
+            description,
             meta: [
                 {label: wardUI.label(frm.doc.beneficiary_type) || "Đối tượng", value: subject},
                 {label: "Nội dung cần xác minh", value: [wardUI.label(frm.doc.question_type), frm.doc.target_group].filter(Boolean).join(" · ")},
                 {label: "Ngày cần xác minh", value: frm.doc.fact_date ? frappe.datetime.str_to_user(frm.doc.fact_date) : "—"},
-                {label: "Người được giao", value: frm.doc.assigned_reviewer},
+                {label: "Người nhận xác minh", value: frm.doc.assigned_reviewer || "Chưa có người nhận"},
+                ...(assessment && frm.doc.verified_value
+                    ? [{label: "Phân loại đã xác minh", value: wardUI.label(frm.doc.verified_value)}] : []),
             ],
         }) + `<div class="ward-related"><div><strong>Hồ sơ liên quan</strong><span>Đối tượng và kết quả rà soát đã phát sinh yêu cầu.</span></div>
             <button type="button" class="btn btn-default ward-open-subject">Mở ${e(wardUI.label(frm.doc.beneficiary_type))} →</button>
-            ${frm.doc.eligibility_result ? '<button type="button" class="btn btn-default ward-open-result">Xem kết quả gốc →</button>' : ""}</div>`);
+            ${frm.doc.eligibility_result ? '<button type="button" class="btn btn-default ward-open-result">Xem kết quả gốc →</button>' : ""}
+            ${frm.doc.result_assignment ? '<button type="button" class="btn btn-default ward-open-assignment">Xem bản gán nhóm →</button>' : ""}</div>`);
         frm.fields_dict.ward_case_summary.$wrapper.find(".ward-open-subject").on("click", () => frappe.set_route("Form", frm.doc.beneficiary_type, subject));
         frm.fields_dict.ward_case_summary.$wrapper.find(".ward-open-result").on("click", () => frappe.set_route("Form", "Eligibility Result", frm.doc.eligibility_result));
+        frm.fields_dict.ward_case_summary.$wrapper.find(".ward-open-assignment").on("click", () => frappe.set_route("Form", "Target Group Assignment", frm.doc.result_assignment));
         const reviewer = frappe.session.user === "Administrator" ||
             (frappe.user_roles.includes("Social Welfare Reviewer") && frm.doc.assigned_reviewer === frappe.session.user);
-        wardUI.mountActions(frm, !closed && reviewer ? [{
+        const actions = !closed && assigned && reviewer ? [{
             label: "Ghi kết luận xác minh", kind: "primary", onClick: () => {
                 const fields = [
                     {fieldname: "verification_outcome_section", label: "Kết quả đối chiếu", fieldtype: "Section Break"},
@@ -38,8 +48,13 @@ frappe.ui.form.on("Verification Case", {
                 if (frm.doc.question_type === "TARGET_GROUP") fields.push(
                     {fieldname: "verified_from", label: "Nhóm được xác minh từ ngày", fieldtype: "Date", default: frm.doc.fact_date},
                     {fieldname: "verified_to", label: "Nhóm được xác minh đến ngày", fieldtype: "Date",
-                        description: "Chỉ ghi đến ngày có căn cứ xác nhận; ngày này phải bao gồm ngày cần xác minh."},
+                        description: "Khoảng hiệu lực phải bao gồm ngày cần xác minh. Khi lưu kết luận xác nhận, hệ thống tự gán nhóm."},
                 );
+                else if (assessment) fields.push({
+                    fieldname: "verified_value", label: "Phân loại đã xác minh", fieldtype: "Select",
+                    options: ["", "Poor Household", "Near-poor Household", "Normal"].map(value => ({value, label: wardUI.label(value)})),
+                    depends_on: "eval:doc.conclusion === 'CONFIRMED'", mandatory_depends_on: "eval:doc.conclusion === 'CONFIRMED'",
+                });
                 else fields.push({fieldname: "verified_value", label: "Giá trị đã xác minh (nếu xác nhận)", fieldtype: "Data"});
                 fields.push(
                     {fieldname: "verification_evidence_section", label: "Nội dung và căn cứ xác minh", fieldtype: "Section Break"},
@@ -54,12 +69,30 @@ frappe.ui.form.on("Verification Case", {
                     primary_action_label: "Lưu kết luận", primary_action: async values => {
                         await frappe.call({method: "social_welfare.verification.complete_verification", args: {name: frm.doc.name, ...values}, freeze: true});
                         dialog.hide();
+                        frappe.show_alert({message: "Đã lưu kết luận xác minh.", indicator: "green"});
                         frm.reload_doc();
                     },
                 });
                 dialog.$wrapper.addClass("ward-grouped-dialog");
                 dialog.show();
             },
-        }] : [], "Kết luận cần nêu rõ nội dung và căn cứ; sau khi lưu sẽ không sửa trực tiếp.");
+        }] : [];
+        if (closed && assessment && frm.doc.conclusion === "CONFIRMED") {
+            if (frm.doc.classification_record) {
+                actions.push({label: "Xem kỳ phân loại đã ghi nhận", kind: "secondary",
+                    onClick: () => frappe.set_route("Form", "Household Classification", frm.doc.classification_record)});
+            } else if (frappe.model.can_create("Household Classification")) {
+                actions.push({label: "Ghi nhận kỳ phân loại", kind: "primary", onClick: () => {
+                    frappe.new_doc("Household Classification", {
+                        household: assessment.household, period: assessment.period,
+                        classification: frm.doc.verified_value, verification_case: frm.doc.name,
+                        classification_standard: assessment.standard_label, basis: frm.doc.name + " — " + frm.doc.basis,
+                    });
+                }});
+            }
+        }
+        wardUI.mountActions(frm, actions, closed && assessment
+            ? "Kỳ phân loại chỉ có hiệu lực sau khi được ghi nhận với đầy đủ ngày hiệu lực."
+            : "Kết luận cần nêu rõ nội dung và căn cứ; sau khi lưu sẽ không sửa trực tiếp.");
     },
 });

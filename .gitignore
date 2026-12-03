@@ -50,3 +50,8 @@ node_modules
 # VitePress
 **/.vitepress/dist
 **/.vitepress/cache
+
+# Local design tools and reference checkout
+/.agents/skills/ui-ux-pro-max/
+/ui-ux-pro-max-skill/
+/odoo-reference/
