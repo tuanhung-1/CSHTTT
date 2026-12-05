@@ -131,7 +131,7 @@ def boot_session(bootinfo):
 	roles = set(frappe.get_roles())
 	if not is_admin() and ROLES.intersection(roles):
 		bootinfo.home_page = "an-sinh-xa-hoi"
-	ward_sidebar = (bootinfo.get("workspace_sidebar_item") or {}).get("social welfare")
+	ward_sidebar = (bootinfo.get("module_sidebars") or {}).get("Social Welfare")
 	if not ward_sidebar:
 		return
 	ward_sidebar["label"] = "An sinh xã hội phường"

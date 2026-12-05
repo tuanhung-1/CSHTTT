@@ -52,7 +52,7 @@ App: `development/frappe-bench/apps/social_welfare/`. Các đường dẫn dư�
 | social_welfare/patches/v0_1/ | Patch chuyển phân loại cũ, đăng ký trong patches.txt và ghi Patch Log |
 | social_welfare/social_welfare/doctype/ | Schema, controller, form JS và test |
 | social_welfare/social_welfare/page/an_sinh_xa_hoi/ | Trang chủ nghiệp vụ |
-| social_welfare/workspace_sidebar/social_welfare.json | Menu tiếng Việt |
+| social_welfare/social_welfare/sidebar/social_welfare/social_welfare.json | Menu tiếng Việt theo định dạng Sidebar của Frappe hiện tại |
 | social_welfare/fixtures/ | Role và workflow |
 | social_welfare/translations/vi.csv | Bản dịch thuật ngữ khi dùng ngôn ngữ tiếng Việt |
 | social_welfare/tests/test_ward_workflow.py | Test lịch sử, quyền và workflow |

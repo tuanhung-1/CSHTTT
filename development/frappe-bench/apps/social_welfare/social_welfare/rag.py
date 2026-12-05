@@ -35,13 +35,13 @@ def _require_admin():
 
 def create_tables():
 	"""Run during site migration; vectors stay in the site's MariaDB database."""
-	frappe.db.sql("""CREATE TABLE IF NOT EXISTS `sw_rag_document` (
+	frappe.db.sql_ddl("""CREATE TABLE IF NOT EXISTS `sw_rag_document` (
 		`name` varchar(36) PRIMARY KEY, `file_name` varchar(255) NOT NULL,
 		`file_url` varchar(500) NOT NULL, `model` varchar(100) NOT NULL,
 		`status` varchar(20) NOT NULL, `error` varchar(500) NOT NULL DEFAULT '',
 		`created_at` datetime NOT NULL
 	) ENGINE=InnoDB""")
-	frappe.db.sql("""CREATE TABLE IF NOT EXISTS `sw_rag_chunk` (
+	frappe.db.sql_ddl("""CREATE TABLE IF NOT EXISTS `sw_rag_chunk` (
 		`name` varchar(60) PRIMARY KEY, `document` varchar(36) NOT NULL,
 		`page` varchar(20) NOT NULL DEFAULT '', `content` text NOT NULL,
 		`embedding` VECTOR(768) NOT NULL,
