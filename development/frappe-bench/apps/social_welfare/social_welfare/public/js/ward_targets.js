@@ -24,18 +24,37 @@ window.wardTargets = {
                 field.$wrapper.find(".ward-request-target").on("click", () => {
                     const isHousehold = beneficiaryType === "Household";
                     const subjectName = isHousehold ? frm.doc.head_name : frm.doc.full_name;
-                    const dialog = new frappe.ui.Dialog({title: "Yêu cầu xác minh nhóm đối tượng", fields: [
-                        {fieldname: "subject", label: wardUI.label(beneficiaryType), fieldtype: "Data", read_only: 1},
-                        {fieldname: "target_group", label: "Nhóm cần xác minh", fieldtype: "Link", options: "Target Group",
+                    // Same layout as a Target Group Assignment. Only the subject that matches this form is shown:
+                    // a household request hides the citizen field, a citizen request hides the household field.
+                    const dialog = new frappe.ui.Dialog({title: "Yêu cầu xác minh nhóm đối tượng", size: "large", fields: [
+                        {fieldname: "assignment_subject_section", label: "Đối tượng và hồ sơ xác minh", fieldtype: "Section Break"},
+                        {fieldname: "target_group", label: "Nhóm đối tượng", fieldtype: "Link", options: "Target Group",
                             reqd: 1, only_select: 1, get_query: () => wardUI.targetGroupQuery(beneficiaryType)},
+                        {fieldname: "subject", label: wardUI.label(beneficiaryType), fieldtype: "Data", read_only: 1},
+                        {fieldname: "assignment_case_column", fieldtype: "Column Break"},
+                        {fieldname: "verification_case", label: "Hồ sơ xác minh", fieldtype: "Data", read_only: 1,
+                            description: "Hệ thống tạo hồ sơ khi bạn gửi vào hàng đợi."},
+                        {fieldname: "status", label: "Trạng thái", fieldtype: "Data", read_only: 1},
+                        {fieldname: "assignment_validity_section", label: "Hiệu lực và minh chứng", fieldtype: "Section Break"},
+                        {fieldname: "valid_from", label: "Hiệu lực từ", fieldtype: "Date", reqd: 1, default: frappe.datetime.get_today()},
+                        {fieldname: "valid_to", label: "Hiệu lực đến", fieldtype: "Date", reqd: 1,
+                            description: "Khoảng hiệu lực phải bao gồm ngày hôm nay. Người xác minh có thể điều chỉnh khi kết luận."},
+                        {fieldname: "assignment_evidence_column", fieldtype: "Column Break"},
+                        {fieldname: "evidence_file", label: "Tệp minh chứng", fieldtype: "Attach",
+                            description: "Tải lên ở chế độ riêng tư bằng tài khoản của bạn."},
+                        {fieldname: "assignment_request_section", label: "Yêu cầu đối chiếu", fieldtype: "Section Break"},
                         {fieldname: "request_note", label: "Lý do và nội dung cần đối chiếu", fieldtype: "Small Text", reqd: 1},
-                    ], primary_action_label: "Gửi vào hàng đợi", primary_action: async ({target_group, request_note}) => {
+                    ], primary_action_label: "Gửi vào hàng đợi", primary_action: async ({target_group, request_note, valid_from, valid_to, evidence_file}) => {
                         const {message: name} = await frappe.call({method: "social_welfare.verification.create_verification_request",
-                            args: {beneficiary_type: beneficiaryType, beneficiary: frm.doc.name, question_type: "TARGET_GROUP", target_group, request_note}, freeze: true});
+                            args: {beneficiary_type: beneficiaryType, beneficiary: frm.doc.name, question_type: "TARGET_GROUP", target_group, request_note,
+                                proposed_from: valid_from, proposed_to: valid_to, evidence_file}, freeze: true});
                         dialog.hide();
                         frappe.set_route("Form", "Verification Case", name);
                     }});
+                    dialog.$wrapper.addClass("ward-grouped-dialog");
                     dialog.set_value("subject", [frm.doc.name, subjectName].filter(Boolean).join(" · "));
+                    dialog.set_value("verification_case", "Tự động tạo khi gửi");
+                    dialog.set_value("status", "Chờ xác minh");
                     dialog.show();
                 });
             });

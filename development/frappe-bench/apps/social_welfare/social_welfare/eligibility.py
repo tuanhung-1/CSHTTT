@@ -38,34 +38,74 @@ def active_groups(beneficiary_type, name, cutoff):
 	return sorted(set(assignments))
 
 
-def has_prior_disbursement(program, beneficiary_type, name):
-	field = "citizen" if beneficiary_type == "Citizen" else "household"
-	return bool(frappe.db.sql(
-		f"SELECT d.name FROM `tabDisbursement` d JOIN `tabApproval Batch` b ON b.name=d.approval_batch "
-		f"WHERE b.support_program=%s AND d.beneficiary_type=%s AND d.`{field}`=%s "
-		"AND d.status IN ('PENDING','PAID') LIMIT 1",
-		(program, beneficiary_type, name),
-	))
+def age_at(date_of_birth, cutoff):
+	"""Full years of age on the cutoff date; None when the birth date is missing or after the cutoff."""
+	if not date_of_birth:
+		return None
+	born, day = getdate(date_of_birth), getdate(cutoff)
+	if born > day:
+		return None
+	return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
+
+
+def evaluate_age(age, operator, age_from, age_to, missing_behavior="NEED_VERIFICATION"):
+	if age is None:
+		return "UNKNOWN" if missing_behavior == "NEED_VERIFICATION" else "FAIL"
+	if operator == "GTE":
+		passed = age >= age_from
+	elif operator == "LTE":
+		passed = age <= age_from
+	elif operator == "EQ":
+		passed = age == age_from
+	elif operator == "BETWEEN":
+		passed = age_from <= age <= age_to
+	else:
+		frappe.throw("Cách so sánh tuổi không hỗ trợ: " + str(operator))
+	return "PASS" if passed else "FAIL"
+
+
+def load_rules(policy_version):
+	"""Rules of one version with their group lists expanded, ready to evaluate and to snapshot."""
+	rules = frappe.get_all(
+		"Policy Rule", filters={"policy_version": policy_version},
+		fields=["name", "rule_code", "rule_name", "beneficiary_type", "age_operator", "age_from", "age_to", "missing_behavior", "priority", "is_required", "message"],
+		order_by="priority asc, name asc",
+	)
+	for rule in rules:
+		rule["target_groups"] = frappe.get_all("Policy Rule Target Group", filters={"parent": rule.name, "parenttype": "Policy Rule"}, pluck="target_group", order_by="idx asc")
+		rule["residential_groups"] = frappe.get_all("Policy Rule Residential Group", filters={"parent": rule.name, "parenttype": "Policy Rule"}, pluck="residential_group", order_by="idx asc")
+		# Households may only hold the area name as text, so names are matched as well as codes.
+		rule["residential_names"] = [frappe.db.get_value("Residential Group", code, "group_name") or code for code in rule["residential_groups"]]
+	return rules
+
+
+def residential_actual(snapshot):
+	"""Values that can identify the household's area: group code and group name."""
+	return [value for value in (snapshot["residential_group_ref"], snapshot["residential_group"]) if value]
 
 
 def candidate_snapshot(beneficiary_type, name, cutoff):
 	if beneficiary_type == "Citizen":
-		citizen = frappe.db.get_value("Citizen", name, ["full_name", "household"], as_dict=True)
+		citizen = frappe.db.get_value("Citizen", name, ["full_name", "household", "date_of_birth"], as_dict=True)
 		household_name = citizen.household
 		label = citizen.full_name
+		age = age_at(citizen.date_of_birth, cutoff)
 	else:
 		household_name = name
 		label = frappe.db.get_value("Household", name, "head_name")
-	household = frappe.db.get_value("Household", household_name, ["residential_group", "address"], as_dict=True)
+		age = None  # A household has no age, so age conditions are skipped for it.
+	household = frappe.db.get_value("Household", household_name, ["residential_group", "residential_group_ref", "address"], as_dict=True)
 	classification = get_effective_classification(household_name, cutoff)
 	return {
 		"name": name,
 		"label": label,
 		"household": household_name,
+		"age": age,
 		"classification": classification.classification if classification else None,
 		"classification_record": classification.name if classification else None,
 		"target_groups": active_groups(beneficiary_type, name, cutoff),
 		"residential_group": household.residential_group if household else None,
+		"residential_group_ref": household.residential_group_ref if household else None,
 		"address": household.address if household else None,
 	}
 
@@ -102,29 +142,37 @@ def evaluate_candidate(program, rules, beneficiary_type, name, cutoff):
 		expected = "Poor Household" if program.target_group == "poor" else "Near-poor Household"
 		result = evaluate(snapshot["classification"], "EQ", expected)
 		details.append({"rule_code": "PROGRAM_TARGET", "rule_name": "Phân loại hộ của chương trình", "actual_value": snapshot["classification"] or "", "expected_value": expected, "evaluation": result, "reason": "Phân loại tại ngày chốt" if result == "PASS" else "Phân loại thiếu hoặc không phù hợp"})
+	rule_start = len(details)
+	required_flags = []
 	for rule in rules:
-		if rule.condition_type == "CLASSIFICATION":
-			actual = snapshot["classification"]
-		elif rule.condition_type == "TARGET_GROUP":
+		if rule.beneficiary_type != beneficiary_type:
+			continue  # Rule written for the other kind of beneficiary (policy type Both).
+		checks = []
+		if rule.target_groups:
 			actual = snapshot["target_groups"]
-		elif rule.condition_type == "RESIDENCY":
-			actual = snapshot["residential_group"] or snapshot["address"]
-		elif rule.condition_type == "DUPLICATE":
-			actual = ["EXISTING"] if has_prior_disbursement(program.name, beneficiary_type, name) else []
-		else:
-			frappe.throw("Loại điều kiện chính sách không hỗ trợ: " + str(rule.condition_type))
-		verified_negative = False
-		if rule.condition_type == "TARGET_GROUP" and not actual and rule.operator in {"EQ", "IN"}:
-			expected_groups = [part.strip() for part in (rule.expected_value or "").split(",") if part.strip()]
-			verified_negative = bool(expected_groups) and all(
-				negative_target_group_verified(beneficiary_type, name, group, cutoff) for group in expected_groups
+			verified_negative = not actual and all(
+				negative_target_group_verified(beneficiary_type, name, group, cutoff) for group in rule.target_groups
 			)
-		outcome = "FAIL" if verified_negative else evaluate(actual, rule.operator, rule.expected_value, rule.missing_behavior)
-		details.append({"rule_code": rule.rule_code, "rule_name": rule.rule_name, "actual_value": ", ".join(str(value) for value in actual) if isinstance(actual, list) else str(actual or ""), "expected_value": rule.expected_value or "", "evaluation": outcome, "reason": "Đã xác minh không thuộc nhóm đối tượng tại ngày chốt" if verified_negative else (rule.message or {"PASS": "Đạt", "FAIL": "Không đạt", "UNKNOWN": "Cần xác minh dữ liệu"}[outcome])})
-		if not rule.is_required:
-			details[-1]["reason"] += " (tham khảo, không chặn kết quả)"
+			outcome = "FAIL" if verified_negative else evaluate(actual, "IN", ",".join(rule.target_groups), rule.missing_behavior)
+			reason = "Đã xác minh không thuộc nhóm đối tượng tại ngày chốt" if verified_negative else None
+			checks.append(("NHOM", "Thuộc nhóm đối tượng", ", ".join(actual), ", ".join(rule.target_groups), outcome, reason))
+		if rule.age_operator and beneficiary_type == "Citizen":
+			age = snapshot["age"]
+			outcome = evaluate_age(age, rule.age_operator, rule.age_from, rule.age_to, rule.missing_behavior)
+			expected = {"GTE": f">= {rule.age_from}", "LTE": f"<= {rule.age_from}", "EQ": f"= {rule.age_from}", "BETWEEN": f"{rule.age_from} - {rule.age_to}"}[rule.age_operator]
+			checks.append(("TUOI", "Độ tuổi", "" if age is None else str(age), expected, outcome, None))
+		if rule.residential_groups:
+			actual = residential_actual(snapshot)
+			outcome = evaluate(actual, "IN", ",".join([*rule.residential_groups, *rule.residential_names]), rule.missing_behavior)
+			checks.append(("NOI_O", "Nơi lưu trú", snapshot["residential_group"] or "", ", ".join(rule.residential_names), outcome, None))
+		for suffix, title, actual_text, expected_text, outcome, reason in checks:
+			note = reason or rule.message or {"PASS": "Đạt", "FAIL": "Không đạt", "UNKNOWN": "Cần xác minh dữ liệu"}[outcome]
+			if not rule.is_required:
+				note += " (tham khảo, không chặn kết quả)"
+			details.append({"rule_code": f"{rule.rule_code}:{suffix}", "rule_name": f"{rule.rule_name} - {title}", "actual_value": actual_text, "expected_value": expected_text, "evaluation": outcome, "reason": note})
+			required_flags.append(bool(rule.is_required))
 	blocking = [detail for detail in details if detail["rule_code"] == "PROGRAM_TARGET"] + [
-		detail for detail, rule in zip(details[len(details) - len(rules):], rules) if rule.is_required
+		detail for detail, required in zip(details[rule_start:], required_flags) if required
 	]
 	if any(detail["evaluation"] == "FAIL" for detail in blocking):
 		status = "NOT_ELIGIBLE"
@@ -162,9 +210,9 @@ def screen_program(program_name):
 		frappe.throw("Chỉ dùng phiên bản chính sách đã phê duyệt và ACTIVE.")
 	if getdate(version.effective_from) > cutoff or (version.effective_to and getdate(version.effective_to) < cutoff):
 		frappe.throw("Phiên bản chính sách không có hiệu lực tại ngày chốt.")
-	rules = frappe.get_all("Policy Rule", filters={"policy_version": version.name}, fields=["rule_code", "rule_name", "condition_type", "operator", "expected_value", "missing_behavior", "priority", "is_required", "message"], order_by="priority asc, name asc")
-	if not rules:
-		frappe.throw("Phiên bản chưa có quy tắc xét hưởng.")
+	rules = load_rules(version.name)
+	if not any(rule.beneficiary_type == program.beneficiary_type for rule in rules):
+		frappe.throw("Phiên bản chưa có quy tắc xét hưởng cho đối tượng của chương trình.")
 	frappe.db.sql("SELECT name FROM `tabSupport Program` WHERE name=%s FOR UPDATE", program.name)
 	run = frappe.get_doc({"doctype": "Eligibility Run", "support_program": program.name, "policy_version": version.name, "cutoff_date": cutoff, "status": "QUEUED", "started_by": frappe.session.user, "started_at": now_datetime(), "rule_snapshot": json.dumps([dict(rule) for rule in rules], default=str, ensure_ascii=False)})
 	with bulk_action("create"):

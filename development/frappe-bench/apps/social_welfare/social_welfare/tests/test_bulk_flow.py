@@ -7,8 +7,28 @@ import frappe
 from frappe.utils import now_datetime
 
 from social_welfare.bulk import confirm_disbursement, create_batch, decide_batch, financial_report, submit_batch
-from social_welfare.eligibility import screen_program
+from social_welfare.eligibility import age_at, evaluate_age, screen_program
 from social_welfare.social_welfare.doctype.target_group_assignment.target_group_assignment import ensure_verified_assignment
+
+
+class TestAgeCondition(unittest.TestCase):
+	def test_age_at_cutoff(self):
+		self.assertEqual(age_at("1960-06-02", "2026-06-01"), 65)
+		self.assertEqual(age_at("1960-06-01", "2026-06-01"), 66)
+		self.assertIsNone(age_at(None, "2026-06-01"))
+		self.assertIsNone(age_at("2030-01-01", "2026-06-01"))
+
+	def test_age_operators(self):
+		self.assertEqual(evaluate_age(65, "GTE", 60, 0), "PASS")
+		self.assertEqual(evaluate_age(59, "GTE", 60, 0), "FAIL")
+		self.assertEqual(evaluate_age(16, "LTE", 16, 0), "PASS")
+		self.assertEqual(evaluate_age(17, "LTE", 16, 0), "FAIL")
+		self.assertEqual(evaluate_age(60, "EQ", 60, 0), "PASS")
+		self.assertEqual(evaluate_age(61, "EQ", 60, 0), "FAIL")
+		self.assertEqual(evaluate_age(70, "BETWEEN", 60, 80), "PASS")
+		self.assertEqual(evaluate_age(81, "BETWEEN", 60, 80), "FAIL")
+		self.assertEqual(evaluate_age(None, "GTE", 60, 0), "UNKNOWN")
+		self.assertEqual(evaluate_age(None, "GTE", 60, 0, "FAIL"), "FAIL")
 
 
 class TestBulkFlow(unittest.TestCase):
@@ -40,7 +60,7 @@ class TestBulkFlow(unittest.TestCase):
 		verification.db_set("result_assignment", assignment, update_modified=False)
 		policy = frappe.get_doc({"doctype": "Policy", "policy_code": "TP-" + self.suffix, "policy_name": "Chính sách kiểm thử", "policy_type": "Citizen", "is_active": 1}).insert()
 		version = frappe.get_doc({"doctype": "Policy Version", "policy": policy.name, "version_number": "1", "effective_from": "2026-01-01", "effective_to": "2026-12-31", "legal_reference": "Quyết định kiểm thử", "status": "DRAFT"}).insert()
-		frappe.get_doc({"doctype": "Policy Rule", "policy_version": version.name, "rule_code": "GROUP", "rule_name": "Có nhóm khuyết tật", "condition_type": "TARGET_GROUP", "operator": "IN", "expected_value": "DISABILITY", "is_required": 1}).insert()
+		frappe.get_doc({"doctype": "Policy Rule", "policy_version": version.name, "rule_code": "GROUP", "rule_name": "Có nhóm khuyết tật", "beneficiary_type": "Citizen", "target_groups": [{"target_group": "DISABILITY"}], "is_required": 1}).insert()
 		version.status = "ACTIVE"
 		version.save()
 		program = frappe.get_doc({"doctype": "Support Program", "code": "TB-" + self.suffix, "program_name": "Trợ cấp thử", "start_date": "2026-01-01", "end_date": "2026-12-31", "beneficiary_type": "Citizen", "target_group_ref": "DISABILITY", "policy_version": version.name, "cutoff_date": "2026-06-01", "support_type": "CASH", "support_amount": 100000, "active": 1}).insert()

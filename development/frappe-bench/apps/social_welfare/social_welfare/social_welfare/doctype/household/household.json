@@ -16,10 +16,10 @@
   "verification_section",
   "head_citizen",
   "member_count",
+  "member_list",
   "verification_column",
   "average_income",
   "income_zero_confirmed",
-  "assigned_verifier",
   "poverty_status",
   "record_status_section",
   "is_archived",
@@ -107,12 +107,9 @@
    "description": "Tên địa bàn đã lưu trước khi có danh mục. Đối chiếu rồi chọn tổ dân phố tương ứng."
   },
   {
-   "fieldname": "assigned_verifier",
-   "label": "Người xác minh hồ sơ đơn lẻ",
-   "fieldtype": "Link",
-   "options": "User",
-   "depends_on": "eval:!doc.__islocal",
-   "description": "Dùng để phân công hồ sơ hỗ trợ đơn lẻ. Yêu cầu xác minh nhóm được gửi vào hàng đợi chung."
+   "fieldname": "member_list",
+   "label": "Danh sách thành viên",
+   "fieldtype": "HTML"
   },
   {
    "fieldname": "is_archived",

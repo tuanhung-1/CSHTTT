@@ -1,8 +1,9 @@
 (() => {
     const labels = {
         Household: "Hộ gia đình", Citizen: "Công dân", Both: "Hộ và công dân", CASH: "Hỗ trợ tiền", IN_KIND: "Hỗ trợ hiện vật",
-        CLASSIFICATION: "Phân loại hộ", TARGET_GROUP: "Nhóm đối tượng", RESIDENCY: "Địa bàn cư trú", DUPLICATE: "Khoản hỗ trợ trước đó", OTHER: "Thông tin khác",
+        CLASSIFICATION: "Phân loại hộ", TARGET_GROUP: "Nhóm đối tượng", RESIDENCY: "Địa bàn cư trú", OTHER: "Thông tin khác",
         EQ: "Bằng", IN: "Thuộc một trong", EXISTS: "Có dữ liệu", NOT_EXISTS: "Không có dữ liệu",
+        GTE: "Từ tuổi trở lên", LTE: "Đến tuổi trở xuống", BETWEEN: "Trong khoảng tuổi",
         NEED_VERIFICATION: "Cần xác minh", FAIL: "Không đạt", PASS: "Đạt", UNKNOWN: "Thiếu dữ liệu",
         ELIGIBLE: "Đủ điều kiện", NOT_ELIGIBLE: "Không đủ điều kiện",
         DRAFT: "Bản nháp", ACTIVE: "Đang hiệu lực", EXPIRED: "Hết hiệu lực", VOID: "Đã hủy hiệu lực",
@@ -21,7 +22,7 @@
     const fieldsByDoctype = {
         "Policy": ["policy_type"],
         "Policy Version": ["status"],
-        "Policy Rule": ["condition_type", "operator", "missing_behavior"],
+        "Policy Rule": ["beneficiary_type", "age_operator", "missing_behavior"],
         "Citizen": ["gender", "relationship"],
         "Target Group": ["beneficiary_type"],
         "Household Classification": ["classification"],
@@ -35,8 +36,13 @@
         "Support Application": ["beneficiary_type"],
     };
     const label = value => labels[value] || value || "";
-    const ruleOperator = (value, condition) =>
-        value === "NOT_EXISTS" && condition === "DUPLICATE" ? "Chưa có khoản hỗ trợ tương ứng" : label(value);
+    const ageOperators = {GTE: "Từ tuổi trở lên", LTE: "Đến tuổi trở xuống", EQ: "Đúng tuổi", BETWEEN: "Trong khoảng tuổi"};
+    const ruleBeneficiaries = {Citizen: "Cư dân", Household: "Hộ gia đình"};
+    const ruleBeneficiary = value => ruleBeneficiaries[value] || "";
+    const ruleAge = (operator, from, to) => ({
+        GTE: `từ ${from} tuổi trở lên`, LTE: `đến ${from} tuổi trở xuống`,
+        EQ: `đúng ${from} tuổi`, BETWEEN: `từ ${from} đến ${to} tuổi`,
+    }[operator] || "");
     const reason = value => String(value || "").replace(/\b(PASS|FAIL|UNKNOWN)\b/g, code => label(code));
     const escape = value => frappe.utils.escape_html(String(value == null ? "" : value));
     const displayValue = value => String(value || "").split(",").map(part => label(part.trim())).join(", ") || "Chưa có dữ liệu";
@@ -84,7 +90,9 @@
                     : (control.df.options || []).map(option => typeof option === "string" ? option : option.value);
             }
             control.df.options = control._wardOriginalOptions.map(value => ({
-                value, label: fieldname === "operator" ? ruleOperator(value, frm.doc.condition_type) : label(value),
+                value, label: fieldname === "age_operator" ? (ageOperators[value] || "")
+                    : frm.doctype === "Policy Rule" && fieldname === "beneficiary_type" ? ruleBeneficiary(value)
+                    : label(value),
             }));
             control.refresh();
         }
@@ -115,7 +123,7 @@
     }
 
     const workflowForms = new Set(["Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Approval Batch", "Disbursement"]);
-    window.wardUI = {label, ruleOperator, reason, displayValue, escape, overview, metric, status, localizeForm, mountActions, targetGroupQuery};
+    window.wardUI = {label, ruleAge, ruleBeneficiary, reason, displayValue, escape, overview, metric, status, localizeForm, mountActions, targetGroupQuery};
     $(document).on("form-refresh.ward-ui", (_event, frm) => {
         if (!frm) return;
         localizeForm(frm);

@@ -1,5 +1,5 @@
 (() => {
-    const {label, overview, ruleOperator} = wardUI;
+    const {label, overview} = wardUI;
     const date = value => value ? frappe.datetime.str_to_user(value) : "—";
     const activeLabel = value => Number(value) ? "Đang áp dụng" : "Ngừng áp dụng";
     const archivedLabel = value => Number(value) ? "Đã lưu trữ" : "";
@@ -82,8 +82,8 @@
             label: "Quy tắc xét duyệt",
             summary: doc => ({
                 title: doc.rule_name,
-                meta: [field("Phiên bản chính sách", doc.policy_version), field("Loại điều kiện", label(doc.condition_type)),
-                    field("Phép kiểm tra", ruleOperator(doc.operator, doc.condition_type))],
+                meta: [field("Phiên bản chính sách", doc.policy_version), field("Hỗ trợ cho", wardUI.ruleBeneficiary(doc.beneficiary_type)),
+                    field("Khi thiếu dữ liệu", label(doc.missing_behavior))],
             }),
         },
         "Support Application": {

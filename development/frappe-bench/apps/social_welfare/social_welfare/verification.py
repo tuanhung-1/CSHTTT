@@ -109,6 +109,24 @@ def verification_subject(eligibility_result, beneficiary_type, beneficiary, asse
 	return beneficiary_type, beneficiary, household, getdate(fact_date)
 
 
+def validate_group_proposal(question_type, fact_date, proposed_from, proposed_to, evidence_file):
+	"""Check the validity period and private evidence a submitter proposes for a target-group request."""
+	if question_type != "TARGET_GROUP":
+		return None, None, None
+	if bool(proposed_from) != bool(proposed_to):
+		frappe.throw("Nhập đủ ngày bắt đầu và ngày kết thúc hiệu lực đề xuất.")
+	if proposed_from:
+		if getdate(proposed_from) > getdate(proposed_to):
+			frappe.throw("Ngày bắt đầu hiệu lực không được sau ngày kết thúc.")
+		if getdate(proposed_from) > fact_date or getdate(proposed_to) < fact_date:
+			frappe.throw(f"Khoảng hiệu lực đề xuất phải bao gồm ngày dữ liệu cần xác minh ({fact_date.strftime('%d/%m/%Y')}).")
+	if evidence_file:
+		file = frappe.db.get_value("File", {"file_url": evidence_file}, ["is_private", "owner"], as_dict=True)
+		if not file or not file.is_private or (not is_admin() and file.owner != frappe.session.user):
+			frappe.throw("Chỉ dùng tệp riêng tư do chính bạn tải lên.")
+	return proposed_from or None, proposed_to or None, evidence_file or None
+
+
 @frappe.whitelist()
 def preview_classification(classification_inputs, beneficiary=None, eligibility_result=None, assessment_date=None):
 	require_officer()
@@ -120,7 +138,8 @@ def preview_classification(classification_inputs, beneficiary=None, eligibility_
 
 @frappe.whitelist(methods=["POST"])
 def create_verification_request(question_type, request_note, target_group=None, eligibility_result=None,
-		beneficiary_type=None, beneficiary=None, classification_inputs=None, assessment_date=None, expected_income=None):
+		beneficiary_type=None, beneficiary=None, classification_inputs=None, assessment_date=None, expected_income=None,
+		proposed_from=None, proposed_to=None, evidence_file=None):
 	require_officer()
 	if question_type not in QUESTION_TYPES or not (request_note or "").strip():
 		frappe.throw("Chọn nội dung và ghi rõ yêu cầu xác minh.")
@@ -154,10 +173,14 @@ def create_verification_request(question_type, request_note, target_group=None, 
 		duplicate_filters.update(classification_standard=snapshot["standard"], classification_period=snapshot["period"])
 	if frappe.db.get_value("Verification Case", duplicate_filters, "name", for_update=True):
 		frappe.throw("Đã có yêu cầu xác minh đang chờ cho nội dung này.")
+	proposed_from, proposed_to, evidence_file = validate_group_proposal(
+		question_type, fact_date, proposed_from, proposed_to, evidence_file
+	)
 	case = frappe.get_doc({
 		"doctype": "Verification Case", "eligibility_result": eligibility_result,
 		"beneficiary_type": beneficiary_type, field: beneficiary,
 		"question_type": question_type, "target_group": target_group, "fact_date": fact_date,
+		"proposed_from": proposed_from, "proposed_to": proposed_to, "request_evidence_file": evidence_file,
 		"request_note": request_note.strip(),
 		"requested_by": frappe.session.user, "requested_at": now_datetime(), "status": "AWAITING_REVIEW",
 		"classification_standard": snapshot["standard"] if snapshot else None,
@@ -170,6 +193,12 @@ def create_verification_request(question_type, request_note, target_group=None, 
 		case.insert(ignore_permissions=True)
 	finally:
 		frappe.flags.social_welfare_verification_action = previous
+	if evidence_file:
+		# A private file nobody has attached can only be opened by its owner; attach it so reviewers can read it.
+		frappe.db.set_value("File", {"file_url": evidence_file}, {
+			"attached_to_doctype": "Verification Case", "attached_to_name": case.name,
+			"attached_to_field": "request_evidence_file",
+		}, update_modified=False)
 	return case.name
 
 

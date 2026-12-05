@@ -52,7 +52,12 @@ IN_KIND,Hỗ trợ hiện vật
 CLASSIFICATION,Phân loại hộ
 TARGET_GROUP,Nhóm đối tượng
 RESIDENCY,Địa bàn cư trú
-DUPLICATE,Khoản hỗ trợ trước đó
+Policy Rule Target Group,Nhóm đối tượng của quy tắc
+Policy Rule Residential Group,Nơi lưu trú của quy tắc
+Residential Group,Tổ dân phố
+GTE,Từ tuổi trở lên
+LTE,Đến tuổi trở xuống
+BETWEEN,Trong khoảng tuổi
 EQ,Bằng
 IN,Thuộc một trong
 EXISTS,Có dữ liệu

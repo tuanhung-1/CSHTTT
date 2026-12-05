@@ -41,11 +41,11 @@ app_include_css = [
 ]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
-	"/assets/social_welfare/js/ward_targets.js?v=20261203-classification",
-	"/assets/social_welfare/js/ward_ui.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_targets.js?v=20261205-group-dialog",
+	"/assets/social_welfare/js/ward_ui.js?v=20261205-policy-rule-vi",
 	"/assets/social_welfare/js/ward_classification.js?v=20261203-classification",
-	"/assets/social_welfare/js/ward_records.js?v=20261203-classification",
-	"/assets/social_welfare/js/ward_shell.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",
+	"/assets/social_welfare/js/ward_shell.js?v=20261205-policy-tree",
 ]
 
 # include js, css files in header of web template

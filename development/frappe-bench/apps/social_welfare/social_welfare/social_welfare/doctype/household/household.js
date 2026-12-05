@@ -10,8 +10,42 @@ frappe.ui.form.on("Household", {
 			},
 		}));
 	},
+	render_members(frm) {
+		const field = frm.fields_dict.member_list;
+		if (!field) return;
+		if (frm.is_new()) {
+			frm.toggle_display("member_list", false);
+			return;
+		}
+		if (!frappe.model.can_read("Citizen")) {
+			frm.toggle_display("member_list", false);
+			return;
+		}
+		frm.toggle_display("member_list", true);
+		const household = frm.doc.name;
+		field.$wrapper.html('<p class="text-muted">Đang tải danh sách thành viên…</p>');
+		frappe.call({method: "social_welfare.api.household_members", args: {household}}).then(({message: members}) => {
+			if (frm.doc.name !== household) return;
+			const e = frappe.utils.escape_html;
+			if (!members.length) {
+				field.$wrapper.html('<p class="text-muted">Hộ này chưa có thành viên.</p>');
+				return;
+			}
+			field.$wrapper.html(`<div class="table-responsive ward-results"><table class="table ward-results-table">
+				<thead><tr><th scope="col">Công dân</th><th scope="col">Quan hệ với chủ hộ</th><th scope="col">Ngày sinh</th></tr></thead>
+				<tbody>${members.map(member => `<tr>
+					<td><a href="/desk/citizen/${encodeURIComponent(member.name)}">${e(member.full_name)}</a>
+						<br><small class="text-muted">${e(member.name)}${member.is_head ? " · Chủ hộ" : ""}${Number(member.is_archived) ? " · Đã lưu trữ" : ""}</small></td>
+					<td>${e(window.wardUI?.label(member.relationship) || member.relationship || "")}</td>
+					<td>${member.date_of_birth ? e(frappe.datetime.str_to_user(member.date_of_birth)) : "—"}</td>
+				</tr>`).join("")}</tbody></table></div>`);
+		}).catch(() => {
+			field.$wrapper.html('<p class="text-muted">Không tải được danh sách thành viên.</p>');
+		});
+	},
 	refresh(frm) {
 		frm.toggle_display("head_citizen", !frm.is_new());
+		frm.trigger("render_members");
 		window.wardTargets?.render(frm, "Household");
 		if (frm.is_new()) {
 			wardUI.mountActions(frm, []);

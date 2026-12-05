@@ -1,0 +1,182 @@
+.ward-policy-tree {
+    display: grid;
+    gap: 10px;
+    width: min(100%, 1100px);
+    margin: 0 auto;
+    padding: 4px 0 24px;
+    color: var(--ward-ink);
+}
+
+.ward-policy-item {
+    border: 1px solid var(--ward-border);
+    border-radius: 12px;
+    background: var(--ward-surface);
+}
+
+.ward-policy-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 12px;
+}
+
+.ward-policy-head {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px 16px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ward-policy-head:focus-visible {
+    outline: 2px solid var(--ward-accent);
+    outline-offset: -2px;
+    border-radius: 12px;
+}
+
+.ward-policy-caret {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--ward-muted);
+    transition: transform 0.15s ease;
+}
+
+.ward-policy-item.is-open > .ward-policy-row .ward-policy-caret {
+    transform: rotate(90deg);
+    color: var(--ward-accent);
+}
+
+.ward-policy-title {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ward-policy-title strong {
+    overflow-wrap: anywhere;
+    color: var(--ward-ink);
+    font-size: 15px;
+}
+
+.ward-policy-title small {
+    color: var(--ward-muted);
+    font-size: 12px;
+}
+
+.ward-policy-count {
+    flex: 0 0 auto;
+    color: var(--ward-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ward-policy-actions {
+    flex: 0 0 auto;
+}
+
+.ward-policy-body {
+    display: grid;
+    gap: 8px;
+    padding: 4px 16px 16px 40px;
+    border-top: 1px solid var(--ward-border);
+}
+
+.ward-policy-body[hidden] {
+    display: none;
+}
+
+.ward-policy-version {
+    background: var(--ward-background);
+}
+
+.ward-policy-item.is-open > .ward-policy-row {
+    background: var(--ward-accent-soft);
+    border-radius: 12px 12px 0 0;
+}
+
+.ward-rule-list {
+    display: grid;
+    gap: 8px;
+}
+
+.ward-rule-card {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--ward-border);
+    border-left: 3px solid var(--ward-accent);
+    border-radius: 10px;
+    background: var(--ward-surface);
+}
+
+.ward-rule-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.ward-rule-code {
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: var(--ward-background);
+    color: var(--ward-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.ward-rule-card p {
+    margin: 0;
+}
+
+.ward-rule-sentence {
+    color: var(--ward-ink);
+    font-size: 13px;
+}
+
+.ward-rule-message {
+    color: var(--ward-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.ward-rule-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    color: var(--ward-muted);
+    font-size: 12px;
+}
+
+.ward-rule-meta b {
+    color: var(--ward-ink);
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .ward-policy-row {
+        flex-wrap: wrap;
+        padding: 0 12px 10px 0;
+    }
+
+    .ward-policy-head {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+
+    .ward-policy-actions {
+        padding-left: 44px;
+    }
+
+    .ward-policy-body {
+        padding-left: 14px;
+    }
+}

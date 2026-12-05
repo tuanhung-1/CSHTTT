@@ -19,25 +19,14 @@ class Household(Document):
 		self.set_residential_group_name()
 		self.validate_head_citizen()
 		self.set_member_count()
-		self.validate_assignment_and_legacy()
+		self.validate_legacy_classification()
 
-	def validate_assignment_and_legacy(self):
+	def validate_legacy_classification(self):
 		previous = self.get_doc_before_save()
 		if (previous and self.poverty_status != previous.poverty_status) or (
 			self.is_new() and self.poverty_status
 		):
 			frappe.throw("Hãy ghi phân loại trong Lịch sử phân loại; không sửa nhãn phân loại cũ.")
-		if self.assigned_verifier:
-			user = frappe.db.get_value("User", self.assigned_verifier, ["enabled", "user_type"], as_dict=True)
-			if (
-				not user
-				or not user.enabled
-				or user.user_type != "System User"
-				or "Social Welfare Reviewer" not in frappe.get_roles(self.assigned_verifier)
-			):
-				frappe.throw(
-					"Người được phân công phải là tài khoản hệ thống đang bật và có vai trò Người xác minh."
-				)
 
 	def validate_average_income(self):
 		if self.average_income is None or not str(self.average_income).strip():

@@ -40,11 +40,8 @@ def assigned_condition(doctype, user=None):
 		return "1=0"
 	if doctype == "Support Program":
 		return ""
-	column = "name" if doctype == "Household" else "household"
-	return (
-		f"(`tab{doctype}`.`{column}` IN (SELECT name FROM `tabHousehold` "
-		f"WHERE assigned_verifier = {frappe.db.escape(user)}) OR {reviewer_case_scope(doctype, user)})"
-	)
+	# A reviewer reaches records only through the verification cases they claimed from the shared queue.
+	return reviewer_case_scope(doctype, user)
 
 
 def household_query(user=None):
@@ -70,14 +67,7 @@ def target_group_assignment_query(user=None):
 		return ""
 	if VERIFIER not in roles:
 		return "1=0"
-	quoted_user = frappe.db.escape(user)
-	return (
-		"(`tabTarget Group Assignment`.household IN "
-		f"(SELECT name FROM `tabHousehold` WHERE assigned_verifier={quoted_user}) "
-		"OR `tabTarget Group Assignment`.citizen IN "
-		"(SELECT c.name FROM `tabCitizen` c JOIN `tabHousehold` h ON h.name=c.household "
-		f"WHERE h.assigned_verifier={quoted_user}) OR {reviewer_case_scope('Target Group Assignment', user)})"
-	)
+	return reviewer_case_scope("Target Group Assignment", user)
 
 
 def eligibility_result_query(user=None):
@@ -87,14 +77,7 @@ def eligibility_result_query(user=None):
 		return ""
 	if VERIFIER not in roles:
 		return "1=0"
-	quoted = frappe.db.escape(user)
-	return (
-		"(`tabEligibility Result`.household IN "
-		f"(SELECT name FROM `tabHousehold` WHERE assigned_verifier={quoted}) "
-		"OR `tabEligibility Result`.citizen IN "
-		"(SELECT c.name FROM `tabCitizen` c JOIN `tabHousehold` h ON h.name=c.household "
-		f"WHERE h.assigned_verifier={quoted}) OR {reviewer_case_scope('Eligibility Result', user)})"
-	)
+	return reviewer_case_scope("Eligibility Result", user)
 
 
 def verification_case_query(user=None):
@@ -131,15 +114,7 @@ def document_permission(doc, user=None, ptype=None, **kwargs):
 			f"SELECT 1 FROM `tab{doc.doctype}` WHERE name=%s AND {scope} LIMIT 1", (doc.name,)
 		):
 			return True
-		if doc.doctype == "Eligibility Result":
-			household = doc.get("household") or frappe.db.get_value("Citizen", doc.get("citizen"), "household")
-			return bool(household and frappe.db.get_value("Household", household, "assigned_verifier") == user)
 		if doc.doctype == "Support Program":
-			return True
-		household = doc.name if doc.doctype == "Household" else doc.get("household")
-		if doc.doctype == "Target Group Assignment" and doc.get("citizen"):
-			household = frappe.db.get_value("Citizen", doc.citizen, "household")
-		if household and frappe.db.get_value("Household", household, "assigned_verifier") == user:
 			return True
 	return False
 
@@ -152,7 +127,7 @@ def boot_session(bootinfo):
 	roles = set(frappe.get_roles())
 	if not is_admin() and ROLES.intersection(roles):
 		bootinfo.home_page = "an-sinh-xa-hoi"
-	ward_sidebar = (bootinfo.get("workspace_sidebar_item") or {}).get("social welfare")
+	ward_sidebar = (bootinfo.get("module_sidebars") or {}).get("Social Welfare")
 	if not ward_sidebar:
 		return
 	ward_sidebar["label"] = "An sinh xã hội phường"

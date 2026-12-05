@@ -60,7 +60,7 @@
         },
         "Policy Rule": {
             title: "Quy tắc xét duyệt",
-            columns: ["rule_name", "policy_version", "condition_type"],
+            columns: ["rule_name", "policy_version", "beneficiary_type"],
         },
         "Support Application": {
             title: "Hồ sơ hỗ trợ",

@@ -1,48 +1,61 @@
 frappe.ui.form.on("Policy Rule", {
-    refresh(frm) {
-        frm.trigger("show_target_group_picker");
+    setup(frm) {
+        frm.set_query("target_groups", () => wardUI.targetGroupQuery(frm.doc.beneficiary_type));
+        frm.set_query("residential_groups", () => ({filters: {is_active: 1}}));
     },
-    condition_type(frm) {
+    async refresh(frm) {
         wardUI.localizeForm(frm);
-        frm.trigger("show_target_group_picker");
+        await frm.trigger("fill_beneficiary_from_policy");
+        frm.trigger("toggle_conditions");
     },
-    operator(frm) {
-        frm.trigger("show_target_group_picker");
+    async policy_version(frm) {
+        await frm.trigger("fill_beneficiary_from_policy");
     },
-    policy_version(frm) {
-        frm.trigger("show_target_group_picker");
+    beneficiary_type(frm) {
+        // Groups belong to one kind of beneficiary, so a changed choice clears them.
+        frm.clear_table("target_groups");
+        frm.refresh_field("target_groups");
+        if (frm.doc.beneficiary_type !== "Citizen") {
+            frm.set_value({age_operator: "", age_from: 0, age_to: 0});
+        }
+        frm.trigger("toggle_conditions");
     },
-    show_target_group_picker(frm) {
-        const label = "Chọn nhóm đối tượng";
-        frm.remove_custom_button(label);
-        if (!frm.doc.policy_version || frm.doc.condition_type !== "TARGET_GROUP" ||
-            !["EQ", "IN"].includes(frm.doc.operator) || !frappe.model.can_write("Policy Rule")) return;
-
-        frm.add_custom_button(label, async () => {
-            const version = await frappe.db.get_value("Policy Version", frm.doc.policy_version, ["policy", "status"]);
-            if (version.message?.status !== "DRAFT") {
-                frappe.msgprint("Chỉ chọn nhóm khi phiên bản chính sách ở trạng thái Nháp.");
-                return;
-            }
-            const policy = await frappe.db.get_value("Policy", version.message.policy, "policy_type");
-            const beneficiaryType = policy.message?.policy_type;
-            const multiple = frm.doc.operator === "IN";
-            const dialog = new frappe.ui.Dialog({
-                title: label,
-                fields: [multiple ? {
-                    fieldname: "groups", label: "Nhóm áp dụng", fieldtype: "MultiSelectList", reqd: 1,
-                    get_data: search => frappe.db.get_link_options("Target Group", search, wardUI.targetGroupQuery(beneficiaryType).filters),
-                } : {
-                    fieldname: "groups", label: "Nhóm áp dụng", fieldtype: "Link", options: "Target Group", reqd: 1, only_select: 1,
-                    get_query: () => wardUI.targetGroupQuery(beneficiaryType),
-                }],
-                primary_action_label: "Áp dụng",
-                primary_action: async ({groups}) => {
-                    await frm.set_value("expected_value", Array.isArray(groups) ? groups.join(",") : groups);
-                    dialog.hide();
-                },
-            });
-            dialog.show();
-        });
+    age_operator(frm) {
+        if (frm.doc.age_operator !== "BETWEEN") frm.set_value("age_to", 0);
+        frm.trigger("toggle_conditions");
+    },
+    async fill_beneficiary_from_policy(frm) {
+        // A policy for one kind of beneficiary fixes the choice; a policy for both leaves it open.
+        if (!frm.doc.policy_version) return;
+        const version = await frappe.db.get_value("Policy Version", frm.doc.policy_version, "policy");
+        if (!version.message?.policy) return;
+        const policy = await frappe.db.get_value("Policy", version.message.policy, "policy_type");
+        const type = policy.message?.policy_type;
+        if (type === "Citizen" || type === "Household") {
+            if (frm.doc.beneficiary_type !== type) await frm.set_value("beneficiary_type", type);
+            frm.set_df_property("beneficiary_type", "read_only", 1);
+        } else {
+            frm.set_df_property("beneficiary_type", "read_only", 0);
+        }
+        frm.trigger("toggle_conditions");
+    },
+    toggle_conditions(frm) {
+        const type = frm.doc.beneficiary_type;
+        const labels = {
+            target_groups: type === "Household" ? "Nhóm hộ gia đình" : "Nhóm cư dân",
+            residential_groups: "Tổ dân phố / thôn",
+        };
+        for (const [fieldname, label] of Object.entries(labels)) frm.set_df_property(fieldname, "label", label);
+        frm.set_df_property("age_from", "label", frm.doc.age_operator === "BETWEEN" ? "Từ tuổi" : "Tuổi");
+        const showAge = type === "Citizen";
+        frm.toggle_display("age_section", showAge);
+        frm.toggle_display("age_operator", showAge);
+        for (const fieldname of ["target_group_section", "target_groups", "residency_section", "residential_groups"]) {
+            frm.toggle_display(fieldname, Boolean(type));
+        }
+        frm.toggle_display("age_from", showAge && Boolean(frm.doc.age_operator));
+        frm.toggle_display("age_to", showAge && frm.doc.age_operator === "BETWEEN");
+        frm.toggle_reqd("age_from", showAge && Boolean(frm.doc.age_operator));
+        frm.toggle_reqd("age_to", showAge && frm.doc.age_operator === "BETWEEN");
     },
 });

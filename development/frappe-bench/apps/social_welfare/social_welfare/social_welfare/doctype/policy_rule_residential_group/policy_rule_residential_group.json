@@ -1,0 +1,7 @@
+{
+ "doctype": "DocType", "name": "Policy Rule Residential Group", "module": "Social Welfare", "istable": 1,
+ "field_order": ["residential_group"],
+ "fields": [
+  {"fieldname": "residential_group", "label": "Tổ dân phố / thôn", "fieldtype": "Link", "options": "Residential Group", "reqd": 1, "in_list_view": 1}
+ ]
+}

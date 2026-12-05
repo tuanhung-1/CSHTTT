@@ -46,8 +46,8 @@ frappe.ui.form.on("Verification Case", {
                     {fieldname: "verification_scope_column", fieldtype: "Column Break"},
                 ];
                 if (frm.doc.question_type === "TARGET_GROUP") fields.push(
-                    {fieldname: "verified_from", label: "Nhóm được xác minh từ ngày", fieldtype: "Date", default: frm.doc.fact_date},
-                    {fieldname: "verified_to", label: "Nhóm được xác minh đến ngày", fieldtype: "Date",
+                    {fieldname: "verified_from", label: "Nhóm được xác minh từ ngày", fieldtype: "Date", default: frm.doc.proposed_from || frm.doc.fact_date},
+                    {fieldname: "verified_to", label: "Nhóm được xác minh đến ngày", fieldtype: "Date", default: frm.doc.proposed_to,
                         description: "Khoảng hiệu lực phải bao gồm ngày cần xác minh. Khi lưu kết luận xác nhận, hệ thống tự gán nhóm."},
                 );
                 else if (assessment) fields.push({

@@ -1,0 +1,14 @@
+{
+ "doctype": "Page",
+ "name": "thiet-lap-chinh-sach",
+ "page_name": "thiet-lap-chinh-sach",
+ "title": "Thiết lập chính sách",
+ "module": "Social Welfare",
+ "standard": "Yes",
+ "roles": [
+  {"role": "Social Welfare Officer"},
+  {"role": "Social Welfare Reviewer"},
+  {"role": "Social Welfare Manager"},
+  {"role": "Social Welfare Finance"}
+ ]
+}

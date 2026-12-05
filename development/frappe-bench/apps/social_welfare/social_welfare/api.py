@@ -1,3 +1,5 @@
+from collections import Counter
+
 import frappe
 from frappe.utils import cint, getdate
 
@@ -37,6 +39,24 @@ def household_history(household):
 			limit=100,
 		),
 	}
+
+
+@frappe.whitelist()
+def household_members(household):
+	"""Citizens of one household, head first, for the member list on the household form."""
+	frappe.get_doc("Household", household).check_permission("read")
+	if not frappe.has_permission("Citizen", "read"):
+		frappe.throw("Bạn không có quyền xem công dân.", frappe.PermissionError)
+	head = frappe.db.get_value("Household", household, "head_citizen")
+	members = frappe.get_list(
+		"Citizen", filters={"household": household},
+		fields=["name", "full_name", "relationship", "date_of_birth", "is_archived"],
+		order_by="full_name asc", limit_page_length=200,
+	)
+	for member in members:
+		member.is_head = member.name == head or member.relationship == "Head"
+	members.sort(key=lambda member: not member.is_head)
+	return members
 
 
 @frappe.whitelist()
@@ -150,6 +170,82 @@ def void_classification(name, reason):
 	finally:
 		frappe.flags.social_welfare_void_classification = previous_flag
 	return doc.name
+
+
+def require_read(doctype, message):
+	if not frappe.has_permission(doctype, "read"):
+		frappe.throw(message, frappe.PermissionError)
+
+
+@frappe.whitelist()
+def policy_catalog():
+	"""Policies with their version counts, for the accordion on the policy setup page."""
+	require_read("Policy", "Bạn không có quyền xem chính sách.")
+	policies = frappe.get_list(
+		"Policy", fields=["name", "policy_code", "policy_name", "policy_type", "is_active", "description"],
+		order_by="is_active desc, policy_name asc", limit_page_length=200,
+	)
+	counts = Counter()
+	if policies and frappe.has_permission("Policy Version", "read"):
+		counts = Counter(frappe.get_list(
+			"Policy Version", filters={"policy": ["in", [policy.name for policy in policies]]},
+			pluck="policy", limit_page_length=0,
+		))
+	for policy in policies:
+		policy.version_count = counts.get(policy.name, 0)
+	return policies
+
+
+@frappe.whitelist()
+def policy_versions(policy):
+	"""Versions of one policy, newest first, with how many rules each holds."""
+	require_read("Policy Version", "Bạn không có quyền xem phiên bản chính sách.")
+	frappe.get_doc("Policy", policy).check_permission("read")
+	versions = frappe.get_list(
+		"Policy Version", filters={"policy": policy},
+		fields=["name", "version_number", "effective_from", "effective_to", "status", "legal_reference", "approved_by", "approved_on"],
+		order_by="effective_from desc, creation desc", limit_page_length=100,
+	)
+	counts = Counter()
+	if versions and frappe.has_permission("Policy Rule", "read"):
+		counts = Counter(frappe.get_list(
+			"Policy Rule", filters={"policy_version": ["in", [version.name for version in versions]]},
+			pluck="policy_version", limit_page_length=0,
+		))
+	for version in versions:
+		version.rule_count = counts.get(version.name, 0)
+	return versions
+
+
+@frappe.whitelist()
+def policy_rules(policy_version):
+	"""Rules of one policy version in checking order, with target group codes turned into names."""
+	require_read("Policy Rule", "Bạn không có quyền xem quy tắc xét duyệt.")
+	frappe.get_doc("Policy Version", policy_version).check_permission("read")
+	rules = frappe.get_list(
+		"Policy Rule", filters={"policy_version": policy_version},
+		fields=["name", "rule_code", "rule_name", "beneficiary_type", "age_operator", "age_from", "age_to", "missing_behavior", "priority", "is_required", "message"],
+		order_by="priority asc, name asc", limit_page_length=200,
+	)
+	names = [rule.name for rule in rules]
+	groups, areas = {}, {}
+	if names:
+		for row in frappe.get_all("Policy Rule Target Group", filters={"parent": ["in", names], "parenttype": "Policy Rule"}, fields=["parent", "target_group"], order_by="idx asc"):
+			groups.setdefault(row.parent, []).append(row.target_group)
+		for row in frappe.get_all("Policy Rule Residential Group", filters={"parent": ["in", names], "parenttype": "Policy Rule"}, fields=["parent", "residential_group"], order_by="idx asc"):
+			areas.setdefault(row.parent, []).append(row.residential_group)
+	group_names = {
+		group.name: group.group_name
+		for group in frappe.get_all("Target Group", filters={"name": ["in", sorted({code for codes in groups.values() for code in codes})]}, fields=["name", "group_name"])
+	} if groups else {}
+	area_names = {
+		area.name: area.group_name
+		for area in frappe.get_all("Residential Group", filters={"name": ["in", sorted({code for codes in areas.values() for code in codes})]}, fields=["name", "group_name"])
+	} if areas else {}
+	for rule in rules:
+		rule.target_group_labels = [group_names.get(code, code) for code in groups.get(rule.name, [])]
+		rule.residential_group_labels = [area_names.get(code, code) for code in areas.get(rule.name, [])]
+	return rules
 
 
 @frappe.whitelist()

@@ -1,0 +1,7 @@
+{
+ "doctype": "DocType", "name": "Policy Rule Target Group", "module": "Social Welfare", "istable": 1,
+ "field_order": ["target_group"],
+ "fields": [
+  {"fieldname": "target_group", "label": "Nhóm đối tượng", "fieldtype": "Link", "options": "Target Group", "reqd": 1, "in_list_view": 1}
+ ]
+}

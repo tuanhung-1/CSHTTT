@@ -26,9 +26,8 @@ HOUSEHOLDS = (
 )
 
 RULES = (
-	("AFFECTED", "Có ghi nhận ảnh hưởng thiên tai", "TARGET_GROUP", "EQ", GROUP_CODE, "NEED_VERIFICATION", 10),
-	("AREA", "Thuộc tổ dân phố trong phạm vi TEST", "RESIDENCY", "IN", "Tổ 01,Tổ 02", "NEED_VERIFICATION", 20),
-	("NO_DUP", "Chưa có khoản hỗ trợ từ chương trình", "DUPLICATE", "NOT_EXISTS", None, "NEED_VERIFICATION", 30),
+	("AFFECTED", "Thuộc nhóm đối tượng ảnh hưởng thiên tai", (GROUP_CODE,), (), 10),
+	("AREA", "Cư trú tại tổ dân phố trong phạm vi TEST", (), ("Tổ 01", "Tổ 02"), 20),
 )
 
 
@@ -90,14 +89,17 @@ def seed_household_disaster_demo():
 		}).insert()
 		version_name = version.name
 		created["policy_version"] = True
-	for code, label, condition_type, operator, expected, missing, priority in RULES:
+	for code, label, group_codes, area_names, priority in RULES:
 		if not frappe.db.exists("Policy Rule", {"policy_version": version_name, "rule_code": code}):
+			areas = frappe.get_all("Residential Group", filters={"group_name": ["in", list(area_names)], "is_active": 1}, pluck="name")
+			if not group_codes and not areas:
+				continue  # The area catalog has no matching group, so this rule would have no condition.
 			frappe.get_doc({
 				"doctype": "Policy Rule", "policy_version": version_name,
-				"rule_code": code, "rule_name": label,
-				"condition_type": condition_type, "operator": operator,
-				"expected_value": expected, "missing_behavior": missing,
-				"priority": priority, "is_required": 1,
+				"rule_code": code, "rule_name": label, "beneficiary_type": "Household",
+				"target_groups": [{"target_group": group} for group in group_codes],
+				"residential_groups": [{"residential_group": area} for area in areas],
+				"missing_behavior": "NEED_VERIFICATION", "priority": priority, "is_required": 1,
 			}).insert()
 			created["rules"].append(code)
 	version = frappe.get_doc("Policy Version", version_name)
