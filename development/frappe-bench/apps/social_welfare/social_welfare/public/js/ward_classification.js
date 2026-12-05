@@ -45,6 +45,9 @@
                 {fieldname: "indicators", fieldtype: "HTML"},
                 {fieldname: "request_section", label: "Nội dung gửi xác minh", fieldtype: "Section Break"},
                 {fieldname: "request_note", label: "Nội dung cần đối chiếu", fieldtype: "Small Text", reqd: 1, default: requestNote},
+                {fieldname: "request_evidence_column", fieldtype: "Column Break"},
+                {fieldname: "evidence_file", label: "Tệp minh chứng", fieldtype: "Attach",
+                    description: "Tải lên ở chế độ riêng tư bằng tài khoản của bạn (nếu có)."},
                 {fieldname: "assessment_preview", fieldtype: "HTML"},
             ],
             primary_action_label: "Xem gợi ý phân loại",
@@ -62,7 +65,8 @@
                         const {message: name} = await frappe.call({
                             method: "social_welfare.verification.create_verification_request",
                             args: {...args, beneficiary_type: "Household", question_type: "CLASSIFICATION",
-                                request_note: values.request_note, expected_income: preview.snapshot.income},
+                                request_note: values.request_note, expected_income: preview.snapshot.income,
+                                evidence_file: values.evidence_file},
                             freeze: true,
                         });
                         dialog.hide();

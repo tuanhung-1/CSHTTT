@@ -15,15 +15,15 @@
             columns: ["group_code", "is_active"],
         },
         "Household Classification": {
-            title: "Lịch sử phân loại hộ",
+            title: "Lịch sử phân loại hộ (nghèo / cận nghèo)",
             columns: ["household", "classification", "period", "valid_from"],
         },
         "Target Group": {
-            title: "Danh mục nhóm đối tượng",
+            title: "Nhóm đối tượng",
             columns: ["beneficiary_type", "is_active"],
         },
         "Target Group Assignment": {
-            title: "Phân nhóm đối tượng",
+            title: "Phân loại đối tượng",
             columns: ["citizen", "household", "target_group", "status"],
         },
         "Support Program": {
@@ -41,6 +41,10 @@
         "Verification Case": {
             title: "Hồ sơ xác minh",
             columns: ["household", "citizen", "question_type", "status"],
+        },
+        "Verification History": {
+            title: "Lịch sử xác minh",
+            columns: ["verification_case", "event_type", "event_at", "event_by"],
         },
         "Approval Batch": {
             title: "Đợt trình duyệt",

@@ -36,6 +36,7 @@ def after_migrate():
 		"Eligibility Run",
 		"Eligibility Result",
 		"Verification Case",
+		"Verification History",
 		"Approval Batch",
 		"Disbursement",
 	):

@@ -1,5 +1,5 @@
 frappe.pages["phan-nhom-doi-tuong"].on_page_load = wrapper => {
-    const page = frappe.ui.make_app_page({parent: wrapper, title: "Phân nhóm đối tượng", single_column: true});
+    const page = frappe.ui.make_app_page({parent: wrapper, title: "Phân loại đối tượng", single_column: true});
     const $root = $('<div class="ward-form"></div>').appendTo(page.main);
     const $filters = $('<form class="ward-target-actions ward-assignment-search" role="search"></form>').appendTo($root);
     const $search = $('<input type="search" class="form-control" aria-label="Mã bản gán" placeholder="Mã bản gán, ví dụ TGA-00001">').appendTo($filters);

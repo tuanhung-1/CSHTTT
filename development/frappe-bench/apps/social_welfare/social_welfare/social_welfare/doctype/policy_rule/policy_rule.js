@@ -3,6 +3,20 @@ frappe.ui.form.on("Policy Rule", {
         frm.set_query("target_groups", () => wardUI.targetGroupQuery(frm.doc.beneficiary_type));
         frm.set_query("residential_groups", () => ({filters: {is_active: 1}}));
     },
+    onload(frm) {
+        // Frappe lists only 10 link options by default; there are 50+ residential groups to choose from.
+        for (const fieldname of ["target_groups", "residential_groups"]) {
+            const control = frm.fields_dict[fieldname];
+            if (!control || control._wardFullList) continue;
+            control._wardFullList = true;
+            const getSearchArgs = control.get_search_args.bind(control);
+            control.get_search_args = txt => {
+                const args = getSearchArgs(txt);
+                if (args) args.page_length = 100;
+                return args;
+            };
+        }
+    },
     async refresh(frm) {
         wardUI.localizeForm(frm);
         await frm.trigger("fill_beneficiary_from_policy");
@@ -43,7 +57,7 @@ frappe.ui.form.on("Policy Rule", {
         const type = frm.doc.beneficiary_type;
         const labels = {
             target_groups: type === "Household" ? "Nhóm hộ gia đình" : "Nhóm cư dân",
-            residential_groups: "Tổ dân phố / thôn",
+            residential_groups: "Tổ dân phố",
         };
         for (const [fieldname, label] of Object.entries(labels)) frm.set_df_property(fieldname, "label", label);
         frm.set_df_property("age_from", "label", frm.doc.age_operator === "BETWEEN" ? "Từ tuổi" : "Tuổi");

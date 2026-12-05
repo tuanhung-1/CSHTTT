@@ -1,3 +1,50 @@
+// Every sent request, claim and conclusion for this household or citizen, read from Verification History.
+async function renderHistory(frm) {
+    const $log = frm.fields_dict.ward_verification_log.$wrapper;
+    if (!frappe.model.can_read("Verification History")) {
+        frm.toggle_display("history_section", false);
+        return;
+    }
+    const e = wardUI.escape;
+    const caseName = frm.doc.name;
+    $log.html('<p class="ward-help-note">Đang tải lịch sử xác minh…</p>');
+    let rows;
+    try {
+        ({message: rows} = await frappe.call("social_welfare.api.verification_history", {verification_case: caseName}));
+    } catch {
+        $log.html('<p class="ward-help-note">Không tải được lịch sử xác minh.</p>');
+        return;
+    }
+    if (frm.doc.name !== caseName) return;
+    if (!rows.length) {
+        $log.html('<p class="ward-help-note">Chưa có lịch sử xác minh.</p>');
+        return;
+    }
+    const date = value => value ? e(frappe.datetime.str_to_user(value)) : "—";
+    const detail = row => {
+        const lines = [];
+        if (row.event_type === "REQUESTED") {
+            if (row.proposed_from || row.proposed_to) lines.push(`Hiệu lực đề xuất: ${date(row.proposed_from)} – ${date(row.proposed_to)}`);
+            if (row.request_note) lines.push(`Lý do: ${e(row.request_note)}`);
+            lines.push(row.evidence_file
+                ? `Tệp minh chứng: <a href="${e(row.evidence_file)}" target="_blank" rel="noopener noreferrer">${e(decodeURIComponent(row.evidence_file.split("/").pop()))}</a>`
+                : "Không đính kèm tệp");
+        } else if (row.event_type === "CONCLUDED") {
+            lines.push(`Kết luận: ${e(wardUI.label(row.conclusion))}${row.verified_value ? ` · ${e(wardUI.label(row.verified_value))}` : ""}`);
+            if (row.finding) lines.push(`Nội dung: ${e(row.finding)}`);
+            if (row.basis) lines.push(`Căn cứ: ${e(row.basis)}`);
+        }
+        return lines.join("<br>");
+    };
+    $log.html(`<div class="table-responsive"><table class="table ward-results-table"><thead><tr>
+        <th>Thời điểm</th><th>Sự kiện</th><th>Hồ sơ</th><th>Nội dung</th><th>Người thực hiện</th></tr></thead><tbody>
+        ${rows.map(row => `<tr${row.verification_case === caseName ? ' class="is-current"' : ""}>
+            <td>${e(frappe.datetime.str_to_user(row.event_at))}</td>
+            <td>${e(wardUI.label(row.event_type))}${row.target_group ? `<br><small>${e(row.target_group)}</small>` : ""}</td>
+            <td><a href="/desk/verification-case/${encodeURIComponent(row.verification_case)}">${e(row.verification_case)}</a></td>
+            <td>${detail(row)}</td><td>${e(row.event_by || "")}</td></tr>`).join("")}</tbody></table></div>`);
+}
+
 frappe.ui.form.on("Verification Case", {
     refresh(frm) {
         if (frm.is_new()) {
@@ -6,6 +53,13 @@ frappe.ui.form.on("Verification Case", {
         }
         const e = wardUI.escape;
         const subject = frm.doc.citizen || frm.doc.household;
+        // An empty read-only field is hidden by the site setting, so say explicitly whether the sender attached a file.
+        const evidence = frm.doc.request_evidence_file;
+        frm.fields_dict.request_evidence_view.$wrapper.html(evidence
+            ? `<div class="ward-evidence"><a href="${e(evidence)}" target="_blank" rel="noopener noreferrer">${frappe.utils.icon("attachment", "sm")} ${e(decodeURIComponent(evidence.split("/").pop()))}</a></div>`
+            : '<p class="text-muted">Cán bộ gửi không đính kèm tệp minh chứng.</p>');
+        // Same wording as the request form: the subject field is named after what was sent (household or citizen).
+        frm.set_df_property("subject_label", "label", wardUI.label(frm.doc.beneficiary_type) || "Đối tượng");
         const closed = frm.doc.status === "COMPLETED";
         const assigned = Boolean(frm.doc.assigned_reviewer);
         const assessment = frm.doc.classification_snapshot ? JSON.parse(frm.doc.classification_snapshot) : null;
@@ -15,6 +69,7 @@ frappe.ui.form.on("Verification Case", {
         if (closed) description = frm.doc.result_assignment
             ? "Kết luận đã lưu và nhóm đối tượng đã được ghi nhận theo khoảng hiệu lực xác nhận."
             : "Kết luận và căn cứ đã được lưu trong hồ sơ xác minh.";
+        renderHistory(frm);
         frm.fields_dict.ward_case_summary.$wrapper.html(wardUI.overview({
             eyebrow: "Hồ sơ xác minh",
             title: frm.doc.name,

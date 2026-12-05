@@ -36,14 +36,14 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 app_include_css = [
-	"/assets/social_welfare/css/ward_session.css?v=20261203-queue-button",
+	"/assets/social_welfare/css/ward_session.css?v=20261206-default-subjects",
 	"/assets/social_welfare/css/ward_shell.css?v=20261202-home",
 ]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
 	"/assets/social_welfare/js/ward_targets.js?v=20261205-group-dialog",
-	"/assets/social_welfare/js/ward_ui.js?v=20261205-policy-rule-vi",
-	"/assets/social_welfare/js/ward_classification.js?v=20261203-classification",
+	"/assets/social_welfare/js/ward_ui.js?v=20261206-verification-history",
+	"/assets/social_welfare/js/ward_classification.js?v=20261205-classification-file",
 	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",
 	"/assets/social_welfare/js/ward_shell.js?v=20261205-policy-tree",
 ]
@@ -77,6 +77,7 @@ doctype_list_js = {
 		"Eligibility Run",
 		"Eligibility Result",
 		"Verification Case",
+		"Verification History",
 		"Approval Batch",
 		"Disbursement",
 		"Policy",
@@ -376,12 +377,13 @@ permission_query_conditions = {
 	"Target Group Assignment": "social_welfare.permissions.target_group_assignment_query",
 	"Eligibility Result": "social_welfare.permissions.eligibility_result_query",
 	"Verification Case": "social_welfare.permissions.verification_case_query",
+	"Verification History": "social_welfare.permissions.verification_history_query",
 }
 has_permission = {
 	name: "social_welfare.permissions.document_permission"
-	for name in ("Household", "Citizen", "Household Classification", "Support Program", "Support Application", "Target Group Assignment", "Eligibility Result", "Verification Case")
+	for name in ("Household", "Citizen", "Household Classification", "Support Program", "Support Application", "Target Group Assignment", "Eligibility Result", "Verification Case", "Verification History")
 }
 doc_events = {
 	name: {"on_trash": "social_welfare.permissions.prevent_delete"}
-	for name in ("Household", "Citizen", "Support Program", "Support Application", "Target Group", "Policy")
+	for name in ("Household", "Citizen", "Support Program", "Support Application", "Target Group", "Policy", "Verification History")
 }

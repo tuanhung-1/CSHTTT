@@ -80,6 +80,24 @@ def eligibility_result_query(user=None):
 	return reviewer_case_scope("Eligibility Result", user)
 
 
+def verification_history_query(user=None):
+	"""A reviewer reads the history of the households and citizens whose cases they claimed."""
+	user = user or frappe.session.user
+	roles = set(frappe.get_roles(user))
+	if is_admin(user) or roles.intersection({OFFICER, LEADER}):
+		return ""
+	if VERIFIER not in roles:
+		return "1=0"
+	return (
+		"EXISTS (SELECT 1 FROM `tabVerification Case` vc LEFT JOIN `tabCitizen` c ON c.name = vc.citizen "
+		f"WHERE vc.assigned_reviewer = {frappe.db.escape(user)} AND ("
+		"(`tabVerification History`.household IS NOT NULL AND `tabVerification History`.household != '' "
+		"AND COALESCE(NULLIF(vc.household, ''), c.household) = `tabVerification History`.household) "
+		"OR (`tabVerification History`.citizen IS NOT NULL AND `tabVerification History`.citizen != '' "
+		"AND vc.citizen = `tabVerification History`.citizen)))"
+	)
+
+
 def verification_case_query(user=None):
 	user = user or frappe.session.user
 	roles = set(frappe.get_roles(user))
@@ -106,6 +124,13 @@ def document_permission(doc, user=None, ptype=None, **kwargs):
 		return True
 	if doc.doctype == "Verification Case":
 		return VERIFIER in roles and doc.get("assigned_reviewer") == user
+	if doc.doctype == "Verification History":
+		if VERIFIER not in roles:
+			return False
+		scope = verification_history_query(user)
+		return bool(frappe.db.sql(
+			f"SELECT 1 FROM `tabVerification History` WHERE name=%s AND {scope} LIMIT 1", (doc.name,)
+		))
 	if FINANCE in roles and doc.doctype in {"Household", "Support Program", "Support Application"}:
 		return True
 	if VERIFIER in roles:
@@ -134,9 +159,9 @@ def boot_session(bootinfo):
 	if is_admin():
 		return
 	allowed_by_role = {
-		OFFICER: {"an-sinh-xa-hoi", "Household", "Citizen", "Residential Group", "phan-nhom-doi-tuong", "Household Classification", "Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "Support Application"},
-		VERIFIER: {"an-sinh-xa-hoi", "Household", "Citizen", "phan-nhom-doi-tuong", "Household Classification", "hang-doi-xac-minh", "Verification Case", "Support Application"},
-		LEADER: {"an-sinh-xa-hoi", "Residential Group", "phan-nhom-doi-tuong", "Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "bao-cao-tai-chinh", "Support Application"},
+		OFFICER: {"an-sinh-xa-hoi", "Household", "Citizen", "Residential Group", "phan-nhom-doi-tuong", "Household Classification", "Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "Support Application"},
+		VERIFIER: {"an-sinh-xa-hoi", "Household", "Citizen", "phan-nhom-doi-tuong", "Household Classification", "hang-doi-xac-minh", "Verification Case", "Verification History", "Support Application"},
+		LEADER: {"an-sinh-xa-hoi", "Residential Group", "phan-nhom-doi-tuong", "Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "bao-cao-tai-chinh", "Support Application"},
 		FINANCE: {"an-sinh-xa-hoi", "Disbursement", "bao-cao-tai-chinh", "Support Application"},
 	}
 	allowed = set().union(*(links for role, links in allowed_by_role.items() if role in roles))

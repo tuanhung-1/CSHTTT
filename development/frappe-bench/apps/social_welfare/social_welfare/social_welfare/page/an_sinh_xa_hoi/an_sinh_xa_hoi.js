@@ -32,6 +32,7 @@ frappe.pages["an-sinh-xa-hoi"].on_page_load = function (wrapper) {
         "Disbursement": "credit-card",
         "Policy Version": "history",
         "bao-cao-tai-chinh": "chart-column",
+        "hang-doi-xac-minh": "list",
     };
 
     const icon = key => `<span class="ward-dashboard-icon" aria-hidden="true">${frappe.utils.icon(icons[key] || "list", "sm")}</span>`;
@@ -47,10 +48,11 @@ frappe.pages["an-sinh-xa-hoi"].on_page_load = function (wrapper) {
         return `
             <section class="ward-dashboard-overview" aria-label="Tổng quan công việc">
                 ${cards.map(card => `
-                    <button type="button" class="ward-dashboard-metric ward-dashboard-list"
-                        data-doctype="${escape(card.doctype)}" data-filters="${filterData(card.filters)}">
+                    <button type="button" class="ward-dashboard-metric ${card.page ? "ward-dashboard-page" : "ward-dashboard-list"}"
+                        data-doctype="${escape(card.doctype)}" data-filters="${filterData(card.filters)}"
+                        ${card.page ? `data-page="${escape(card.page)}"` : ""}>
                         <span class="ward-dashboard-metric-top">
-                            ${icon(card.doctype)}
+                            ${icon(card.page || card.doctype)}
                             <span class="ward-dashboard-arrow" aria-hidden="true">→</span>
                         </span>
                         <span class="ward-dashboard-metric-label">${escape(card.label)}</span>
@@ -109,6 +111,9 @@ frappe.pages["an-sinh-xa-hoi"].on_page_load = function (wrapper) {
 
     root.on("click", ".ward-dashboard-list", function () {
         list(this.dataset.doctype, JSON.parse(this.dataset.filters));
+    });
+    root.on("click", ".ward-dashboard-page", function () {
+        frappe.set_route(this.dataset.page);
     });
     root.on("click", ".ward-dashboard-record", function () {
         frappe.set_route("Form", this.dataset.doctype, this.dataset.name);

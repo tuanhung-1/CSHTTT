@@ -11,6 +11,7 @@ from social_welfare.social_welfare.doctype.target_group_assignment.target_group_
 	ensure_verified_assignment,
 	lock_group_subject,
 )
+from social_welfare.social_welfare.doctype.verification_history.verification_history import record_event
 
 QUESTION_TYPES = {"TARGET_GROUP", "RESIDENCY", "CLASSIFICATION", "OTHER"}
 CONCLUSIONS = {"CONFIRMED", "NOT_CONFIRMED", "INSUFFICIENT"}
@@ -64,6 +65,7 @@ def claim_verification(name):
 
 	case.assigned_reviewer, case.review_started_at, case.status = frappe.session.user, now_datetime(), "IN_REVIEW"
 	save_verification_case(case)
+	record_event(case, "CLAIMED", at=case.review_started_at)
 	return case.name
 
 
@@ -110,8 +112,13 @@ def verification_subject(eligibility_result, beneficiary_type, beneficiary, asse
 
 
 def validate_group_proposal(question_type, fact_date, proposed_from, proposed_to, evidence_file):
-	"""Check the validity period and private evidence a submitter proposes for a target-group request."""
-	if question_type != "TARGET_GROUP":
+	"""Check the validity period and private evidence a submitter proposes for a target-group request.
+
+	A classification request carries evidence only; it has no proposed validity period.
+	"""
+	if question_type == "CLASSIFICATION":
+		proposed_from = proposed_to = None
+	elif question_type != "TARGET_GROUP":
 		return None, None, None
 	if bool(proposed_from) != bool(proposed_to):
 		frappe.throw("Nhập đủ ngày bắt đầu và ngày kết thúc hiệu lực đề xuất.")
@@ -199,6 +206,7 @@ def create_verification_request(question_type, request_note, target_group=None, 
 			"attached_to_doctype": "Verification Case", "attached_to_name": case.name,
 			"attached_to_field": "request_evidence_file",
 		}, update_modified=False)
+	record_event(case, "REQUESTED", at=case.requested_at)
 	return case.name
 
 
@@ -250,6 +258,7 @@ def complete_verification(name, conclusion, finding, basis, verified_value=None,
 		if confirm_group:
 			assignment = ensure_verified_assignment(case)
 			case.db_set("result_assignment", assignment, update_modified=False)
+		record_event(case, "CONCLUDED", at=case.completed_at)
 	except Exception:
 		frappe.db.rollback(save_point=savepoint)
 		raise

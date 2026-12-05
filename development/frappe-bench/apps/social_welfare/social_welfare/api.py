@@ -127,6 +127,22 @@ def target_group_assignments(start=0, assignment_code=None):
 	return {"rows": visible, "has_more": len(rows) > page_length, "page_length": page_length}
 
 
+@frappe.whitelist()
+def verification_history(verification_case):
+	"""Every logged event for the household or citizen of one case, newest first."""
+	require_read("Verification History", "Bạn không có quyền xem lịch sử xác minh.")
+	frappe.get_doc("Verification Case", verification_case).check_permission("read")
+	case = frappe.db.get_value("Verification Case", verification_case, ["household", "citizen", "beneficiary_type"], as_dict=True)
+	field = "citizen" if case.citizen else "household"
+	return frappe.get_list(
+		"Verification History", filters={field: case[field]},
+		fields=["name", "verification_case", "event_type", "event_label", "event_at", "event_by", "status_after",
+			"question_type", "target_group", "conclusion", "verified_value", "proposed_from", "proposed_to",
+			"evidence_file", "request_note", "finding", "basis"],
+		order_by="event_at desc, name desc", limit_page_length=200,
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def void_target_group_assignment(name, reason):
 	if not is_admin() and LEADER not in frappe.get_roles():
@@ -270,7 +286,7 @@ def dashboard():
 	tasks = []
 	for role, states, title in [
 		(OFFICER, ["Draft", "Returned"], "Hồ sơ cần hoàn thiện"),
-		(VERIFIER, ["Submitted", "Reviewing"], "Hồ sơ được giao xác minh"),
+		(VERIFIER, ["Submitted", "Reviewing"], "Hồ sơ đang chờ xác minh"),
 		(LEADER, ["Pending Approval"], "Hồ sơ chờ phê duyệt"),
 		(FINANCE, ["Approved"], "Hồ sơ chờ xác nhận chi trả"),
 	]:
@@ -304,17 +320,17 @@ def dashboard():
 			("Xem các lần rà soát", "Eligibility Run", "list", {}),
 			("Theo dõi hồ sơ xác minh", "Verification Case", "list", {}),
 		]),
-		(VERIFIER, "Hồ sơ được giao xác minh", [
-			("Hộ được giao", "Household", {"is_archived": 0}),
+		(VERIFIER, "Hồ sơ xác minh của tôi", [
+			("Hộ thuộc hồ sơ đã nhận", "Household", {"is_archived": 0}),
 			("Hồ sơ cần kết luận", "Verification Case", {"status": "IN_REVIEW", "assigned_reviewer": frappe.session.user}),
 			("Hồ sơ đơn lẻ cần xác minh", "Support Application", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
 		], [
 			("Hồ sơ đã nhận", "Verification Case", {"status": "IN_REVIEW", "assigned_reviewer": frappe.session.user}),
-			("Hồ sơ đơn lẻ được giao", "Support Application", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
+			("Hồ sơ đơn lẻ đang chờ xác minh", "Support Application", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
 		], [
 			("Mở hàng đợi xác minh", "hang-doi-xac-minh", "page", {}),
 			("Xem hồ sơ đã nhận", "Verification Case", "list", {"status": "IN_REVIEW", "assigned_reviewer": frappe.session.user}),
-			("Xem hộ được giao", "Household", "list", {}),
+			("Xem hộ thuộc hồ sơ đã nhận", "Household", "list", {}),
 			("Xem hồ sơ cần xác minh", "Support Application", "list", {"workflow_state": ["in", ["Submitted", "Reviewing"]]}),
 		]),
 		(LEADER, "Công việc chờ lãnh đạo quyết định", [
@@ -346,6 +362,15 @@ def dashboard():
 	home_title = selected_pages[0][1] if len(selected_pages) == 1 else "Công việc an sinh xã hội"
 	overview, queues, quick_actions = [], [], []
 	seen_cards, seen_queues, seen_actions = set(), set(), set()
+	if is_admin() or VERIFIER in roles:
+		# The shared queue is the reviewer's starting point; a reviewer cannot list unclaimed cases, so count them here.
+		waiting = {"status": "AWAITING_REVIEW", "assigned_reviewer": ["is", "not set"]}
+		if not is_admin():
+			waiting["requested_by"] = ["!=", frappe.session.user]
+		overview.append({
+			"label": "Hồ sơ chờ nhận", "count": frappe.db.count("Verification Case", waiting),
+			"doctype": "Verification Case", "filters": {}, "page": "hang-doi-xac-minh",
+		})
 	for _role, _title, card_defs, queue_defs, action_defs in selected_pages:
 		for label, doctype, filters in card_defs:
 			key = (doctype, label)

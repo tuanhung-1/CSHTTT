@@ -48,7 +48,7 @@
   {"fieldname": "age_operator", "label": "Cách so sánh tuổi", "fieldtype": "Select", "options": "\nGTE\nLTE\nEQ\nBETWEEN", "description": "Để trống nếu không xét độ tuổi."},
   {"fieldname": "age_from", "label": "Tuổi", "fieldtype": "Int", "non_negative": 1, "depends_on": "eval:doc.age_operator"},
   {"fieldname": "age_to", "label": "Đến tuổi", "fieldtype": "Int", "non_negative": 1, "depends_on": "eval:doc.age_operator=='BETWEEN'"},
-  {"fieldname": "residential_groups", "label": "Tổ dân phố / thôn", "fieldtype": "Table MultiSelect", "options": "Policy Rule Residential Group", "description": "Chọn một hoặc nhiều nơi lưu trú; cư trú tại một trong các nơi này là đạt. Để trống nếu không xét nơi lưu trú."},
+  {"fieldname": "residential_groups", "label": "Tổ dân phố", "fieldtype": "Table MultiSelect", "options": "Policy Rule Residential Group", "description": "Chọn một hoặc nhiều nơi lưu trú; cư trú tại một trong các nơi này là đạt. Để trống nếu không xét nơi lưu trú."},
   {"fieldname": "missing_behavior", "label": "Khi thiếu dữ liệu", "fieldtype": "Select", "options": "NEED_VERIFICATION\nFAIL", "default": "NEED_VERIFICATION", "reqd": 1},
   {"fieldname": "priority", "label": "Thứ tự kiểm tra", "fieldtype": "Int", "default": "10", "reqd": 1},
   {"fieldname": "is_required", "label": "Bắt buộc", "fieldtype": "Check", "default": "1"},

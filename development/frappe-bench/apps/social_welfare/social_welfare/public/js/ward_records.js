@@ -34,7 +34,7 @@
             }),
         },
         "Household Classification": {
-            label: "Lịch sử phân loại hộ",
+            label: "Lịch sử phân loại hộ (nghèo / cận nghèo)",
             newTitle: "Thêm kỳ phân loại",
             summary: doc => ({
                 title: doc.period,
@@ -51,7 +51,7 @@
             }),
         },
         "Target Group Assignment": {
-            label: "Phân nhóm đối tượng",
+            label: "Phân loại đối tượng",
             newTitle: "Gán nhóm đối tượng",
             summary: doc => ({
                 title: doc.target_group,

@@ -2,7 +2,7 @@ Social Welfare,An sinh xã hội
 Household,Hộ gia đình
 Citizen,Công dân
 Both,Hộ và công dân
-Household Classification,Lịch sử phân loại
+Household Classification,Lịch sử phân loại hộ (nghèo / cận nghèo)
 Support Program,Chương trình hỗ trợ
 Support Application,Hồ sơ hỗ trợ
 Social Welfare Officer,Cán bộ an sinh
@@ -39,7 +39,7 @@ poor,Hộ nghèo
 near_poor,Hộ cận nghèo
 disaster,Ảnh hưởng thiên tai
 Target Group,Nhóm đối tượng
-Target Group Assignment,Phân nhóm đối tượng
+Target Group Assignment,Phân loại đối tượng
 Policy,Chính sách
 Policy Version,Phiên bản chính sách
 Policy Rule,Quy tắc xét duyệt
@@ -52,6 +52,10 @@ IN_KIND,Hỗ trợ hiện vật
 CLASSIFICATION,Phân loại hộ
 TARGET_GROUP,Nhóm đối tượng
 RESIDENCY,Địa bàn cư trú
+Verification History,Lịch sử xác minh
+REQUESTED,Cán bộ gửi yêu cầu
+CLAIMED,Người xác minh nhận hồ sơ
+CONCLUDED,Người xác minh ghi kết luận
 Policy Rule Target Group,Nhóm đối tượng của quy tắc
 Policy Rule Residential Group,Nơi lưu trú của quy tắc
 Residential Group,Tổ dân phố
