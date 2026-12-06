@@ -45,6 +45,35 @@ class TestCitizen(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("Household", household.name, "member_count"), 1)
 		self.assertEqual(frappe.db.get_value("Household", household.name, "head_citizen"), citizen.name)
 
+	def test_household_form_creates_head_as_first_member(self):
+		household = self.make_household(
+			head_name="Nguyễn Văn An",
+			create_head_member=1,
+			head_member_date_of_birth="1980-03-15",
+			head_member_gender="Male",
+			head_member_national_id=" 012345678901 ",
+			head_member_phone="0912345678",
+		)
+		household.reload()
+		self.assertEqual(household.member_count, 1)
+		self.assertTrue(household.head_citizen)
+		self.assertFalse(household.head_member_date_of_birth)
+		self.assertFalse(household.head_member_gender)
+		self.assertFalse(household.head_member_national_id)
+		self.assertFalse(household.head_member_phone)
+		self.assertFalse(household.create_head_member)
+		self.assertEqual(frappe.db.count("Citizen", {"household": household.name}), 1)
+		head = frappe.get_doc("Citizen", household.head_citizen)
+		self.assertEqual(head.full_name, household.head_name)
+		self.assertEqual(head.relationship, "Head")
+		self.assertEqual(str(head.date_of_birth), "1980-03-15")
+		self.assertEqual(head.gender, "Male")
+		self.assertEqual(head.national_id, "012345678901")
+		self.assertEqual(head.phone, "0912345678")
+		household.address = "Địa chỉ mới"
+		household.save()
+		self.assertEqual(frappe.db.count("Citizen", {"household": household.name}), 1)
+
 	def test_single_head_and_member_count(self):
 		household = self.make_household()
 		self.make_citizen(household.name, relationship="Head")

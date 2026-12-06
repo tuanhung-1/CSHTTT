@@ -129,24 +129,26 @@ Vào **Hộ gia đình → Add Household**. Với mỗi hộ, nhập:
 |---|---|---|---|---|---|---|
 | Mã hộ gia đình | `DEMO-HH-01` | `DEMO-HH-02` | `DEMO-HH-03` | `DEMO-HH-04` | `DEMO-HH-05` | `DEMO-HH-06` |
 | Họ tên chủ hộ | Nguyễn Minh An | Trần Thị Bình | Lê Văn Cường | Phạm Thị Dung | Võ Văn Em | Đặng Thị Phương |
+| Ngày sinh chủ hộ | `1980-03-15` | `1982-07-20` | `1978-11-10` | `1985-01-25` | `1975-09-05` | `1984-06-18` |
+| Giới tính chủ hộ | Nam | Nữ | Nam | Nữ | Nam | Nữ |
 | Tổ dân phố | `Chơn Tâm 1` | `Chơn Tâm 1` | `Chơn Tâm 2` | `Chơn Tâm 3` | Để trống | `Chơn Tâm 1` |
 | Địa chỉ | `01 Đường Demo, phường Hòa Khánh` | `02 Đường Demo, phường Hòa Khánh` | `03 Đường Demo, phường Hòa Khánh` | `04 Đường Demo, phường Hòa Khánh` | Để trống | `06 Đường Demo, phường Hòa Khánh` |
 | Thu nhập bình quân | `800000` | `900000` | `850000` | `950000` | `700000` | `650000` |
 | Người xác minh hồ sơ đơn lẻ | Để trống | Để trống | Để trống | Để trống | Để trống | Sau khi lưu hộ, mở lại và chọn `reviewer@example.com` |
 | Đã lưu trữ | Không chọn | Không chọn | Không chọn | Không chọn | Không chọn | Không chọn |
 
-Ở bước tạo hộ, để trống **Công dân làm chủ hộ**. Lưu hộ trước rồi mới thêm công dân.
+Để trống số định danh/CCCD và số điện thoại chủ hộ nếu không có dữ liệu mẫu. Khi lưu hộ, hệ thống tạo công dân Chủ hộ từ thông tin vừa nhập.
 
 Kết quả mong đợi:
 
 - hộ lưu thành công;
-- số thành viên ban đầu bằng `0`;
+- số thành viên bằng `1`, công dân Chủ hộ đã được liên kết;
 - danh mục tổ dân phố tìm được theo tên;
 - hồ sơ nhóm và phân loại sẽ đi qua hàng đợi chung. Người xác minh đặt trên hộ 06 chỉ dùng cho luồng hồ sơ đơn lẻ.
 
-### 4.2. Tạo công dân làm chủ hộ
+### 4.2. Kiểm tra công dân Chủ hộ
 
-Mở từng hộ và bấm **Thêm công dân vào hộ**.
+Mở từng hộ, kiểm tra công dân Chủ hộ đã xuất hiện trong **Danh sách thành viên** với tên, ngày sinh và giới tính đã nhập ở bước 4.1. Không tạo lại công dân Chủ hộ.
 
 | Hộ | Họ và tên | Ngày sinh | Giới tính | Quan hệ với chủ hộ |
 |---|---|---|---|---|
@@ -157,17 +159,7 @@ Mở từng hộ và bấm **Thêm công dân vào hộ**.
 | `DEMO-HH-05` | Võ Văn Em | `1975-09-05` | Nam | Chủ hộ |
 | `DEMO-HH-06` | Đặng Thị Phương | `1984-06-18` | Nữ | Chủ hộ |
 
-Các trường khác:
-
-| Trường | Cách nhập |
-|---|---|
-| Mã công dân | Để trống cho hệ thống tự sinh |
-| Số định danh / CCCD | Để trống; không dùng CCCD thật |
-| Số điện thoại | Để trống hoặc dùng số giả lập |
-| Hộ gia đình | Nút từ hộ sẽ điền sẵn |
-| Đã lưu trữ | Không chọn |
-
-Sau khi lưu, mở lại hộ. Kết quả mong đợi:
+Kết quả mong đợi:
 
 - số thành viên bằng `1`;
 - công dân được liên kết làm chủ hộ;

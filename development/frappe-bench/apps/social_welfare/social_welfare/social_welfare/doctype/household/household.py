@@ -14,6 +14,33 @@ class Household(Document):
 		if not self.household_code:
 			self.household_code = make_autoname("HH-.YYYY.-.#####", doctype=self.doctype)
 
+	def after_insert(self):
+		if not self.get("create_head_member"):
+			return
+		citizen = frappe.get_doc({
+			"doctype": "Citizen",
+			"full_name": self.head_name,
+			"date_of_birth": self.get("head_member_date_of_birth"),
+			"gender": self.get("head_member_gender"),
+			"national_id": self.get("head_member_national_id"),
+			"phone": self.get("head_member_phone"),
+			"household": self.name,
+			"relationship": "Head",
+		}).insert()
+		# Citizen.after_insert persists the household link and count; keep this response in sync.
+		self.head_citizen = citizen.name
+		self.member_count = 1
+		# The lasting personal details belong to Citizen, not the household form.
+		form_fields = {
+			"head_member_date_of_birth": None,
+			"head_member_gender": None,
+			"head_member_national_id": None,
+			"head_member_phone": None,
+			"create_head_member": 0,
+		}
+		frappe.db.set_value("Household", self.name, form_fields, update_modified=False)
+		self.update(form_fields)
+
 	def validate(self):
 		self.validate_average_income()
 		self.set_residential_group_name()

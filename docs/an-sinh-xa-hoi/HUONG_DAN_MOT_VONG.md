@@ -19,44 +19,31 @@ Không cần dùng email hoặc mật khẩu giống máy người viết code. 
 
 ## 1. Tạo hộ gia đình
 
-Vào **Hộ gia đình → Thêm mới**. Hộ được tạo trước công dân; ô **Công dân làm chủ hộ** có thể để trống ở bước này.
+Vào **Hộ gia đình → Thêm mới**. Nhập thông tin chủ hộ trước; khi lưu, hệ thống tạo công dân Chủ hộ làm thành viên đầu tiên và liên kết với hộ.
 
 | Trường trên form | Dữ liệu mẫu / cách điền |
 |---|---|
 | Mã hộ gia đình | Để trống; hệ thống tự tạo |
 | Họ tên chủ hộ | `Nguyễn Văn An` |
-| Công dân làm chủ hộ | Để trống khi tạo hộ |
+| Ngày sinh chủ hộ | `15/03/1980` |
+| Giới tính chủ hộ | `Male` (Nam) |
+| Số định danh / CCCD chủ hộ | Để trống; không dùng CCCD thật |
+| Số điện thoại chủ hộ | Để trống |
 | Tổ dân phố | Chọn `Chơn Tâm 1` |
 | Địa chỉ | `12 Đường Hoa Sen, phường Minh An` |
 | Đã lưu trữ | Không chọn |
-| Số thành viên | Tự tính; ban đầu là `0` |
+| Số thành viên | Tự tính; sau khi lưu là `1` |
 | Thu nhập bình quân | `700000` |
 | Phân loại cũ (chưa rõ kỳ hiệu lực) | Trường ẩn/chỉ đọc; không nhập |
 | Lịch sử phân loại | Hệ thống hiển thị; chưa có ở bước này |
 
-Bấm **Lưu**. Ghi nhớ **mã hộ** được tạo; ở các bước sau, hãy chọn đúng hộ này. Kết quả mong đợi: hộ lưu thành công, số thành viên `0`, chưa có công dân làm chủ hộ.
+Bấm **Lưu**. Ghi nhớ **mã hộ** được tạo; ở các bước sau, hãy chọn đúng hộ này. Kết quả mong đợi: hộ lưu thành công, số thành viên `1`, công dân Nguyễn Văn An được liên kết làm Chủ hộ.
 
 Mở lại hộ đã lưu, chọn tài khoản Reviewer trong trường **Người xác minh hồ sơ đơn lẻ** rồi lưu. Trường này dùng cho bước 6.
 
-## 2. Thêm công dân vào hộ
+## 2. Thêm thành viên khác vào hộ
 
-Trong hộ vừa lưu, bấm **Thêm công dân vào hộ**. Tạo công dân đầu tiên:
-
-| Trường trên form | Dữ liệu mẫu / cách điền |
-|---|---|
-| Mã công dân | Để trống; hệ thống tự tạo |
-| Số định danh / CCCD | Để trống; không dùng CCCD thật |
-| Họ và tên | `Nguyễn Văn An` |
-| Ngày sinh | `15/03/1980` |
-| Giới tính | `Male` (Nam) |
-| Quan hệ với chủ hộ | `Head` (Chủ hộ) |
-| Số điện thoại | Để trống |
-| Hộ gia đình | Hộ vừa tạo ở bước 1; nút từ form hộ sẽ điền sẵn |
-| Đã lưu trữ | Không chọn |
-
-Bấm **Lưu**, mở lại hộ. Kết quả mong đợi: **Số thành viên = 1** và **Công dân làm chủ hộ** được liên kết với Nguyễn Văn An.
-
-Thêm một thành viên nữa bằng cùng nút:
+Trong hộ vừa lưu, bấm **Thêm công dân vào hộ** để thêm thành viên thứ hai:
 
 | Trường trên form | Dữ liệu mẫu / cách điền |
 |---|---|

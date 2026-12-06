@@ -6,8 +6,15 @@
  "engine": "InnoDB",
  "field_order": [
   "ward_action_panel",
-  "identity_section",
+  "head_personal_section",
   "head_name",
+  "head_member_date_of_birth",
+  "head_member_gender",
+  "head_personal_column",
+  "head_member_national_id",
+  "head_member_phone",
+  "create_head_member",
+  "identity_section",
   "household_code",
   "identity_column",
   "residential_group_ref",
@@ -46,16 +53,27 @@
    "in_list_view": 1,
    "label": "Công dân làm chủ hộ",
    "options": "Citizen",
-   "description": "Lưu hộ trước, thêm công dân vào hộ, rồi chọn chủ hộ. Có thể để trống khi tạo hộ."
+   "description": "Hệ thống tự liên kết công dân Chủ hộ khi tạo hộ từ form này. Với hồ sơ cũ, chọn một thành viên có quan hệ Chủ hộ."
   },
   {
-   "description": "Tên chủ hộ hiển thị trên hồ sơ; có thể liên kết công dân làm chủ hộ bên dưới.",
+   "description": "Khi tạo hộ, hệ thống dùng tên này để lưu công dân Chủ hộ làm thành viên đầu tiên.",
    "fieldname": "head_name",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Họ tên chủ hộ",
    "reqd": 1
   },
+  {
+   "fieldname": "head_personal_section",
+   "label": "Thông tin chủ hộ",
+   "fieldtype": "Section Break"
+  },
+  {"fieldname": "head_personal_column", "fieldtype": "Column Break"},
+  {"fieldname": "head_member_date_of_birth", "label": "Ngày sinh chủ hộ", "fieldtype": "Date", "depends_on": "eval:doc.__islocal"},
+  {"fieldname": "head_member_gender", "label": "Giới tính chủ hộ", "fieldtype": "Select", "options": "\nMale\nFemale\nOther", "depends_on": "eval:doc.__islocal"},
+  {"fieldname": "head_member_national_id", "label": "Số định danh / CCCD chủ hộ", "fieldtype": "Data", "depends_on": "eval:doc.__islocal", "description": "Nhập 12 chữ số nếu có."},
+  {"fieldname": "head_member_phone", "label": "Số điện thoại chủ hộ", "fieldtype": "Data", "depends_on": "eval:doc.__islocal"},
+  {"fieldname": "create_head_member", "fieldtype": "Check", "hidden": 1, "default": "0"},
   {
    "fieldname": "address",
    "fieldtype": "Data",
@@ -142,7 +160,7 @@
   },
   {
    "fieldname": "verification_section",
-   "label": "Thành viên và xác minh",
+   "label": "Thành viên trong hộ",
    "fieldtype": "Section Break"
   },
   {

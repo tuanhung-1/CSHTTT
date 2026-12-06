@@ -2,6 +2,9 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on("Household", {
+	before_save(frm) {
+		if (frm.is_new()) frm.doc.create_head_member = 1;
+	},
 	setup(frm) {
 		frm.set_query("residential_group_ref", () => ({filters: {is_active: 1}}));
 		frm.set_query("head_citizen", () => ({
@@ -49,11 +52,13 @@ frappe.ui.form.on("Household", {
 		window.wardTargets?.render(frm, "Household");
 		if (frm.is_new()) {
 			wardUI.mountActions(frm, []);
-			frm.set_intro("Nhập họ tên chủ hộ và thu nhập bình quân rồi lưu hồ sơ hộ. Sau đó bạn có thể thêm công dân hoặc gửi yêu cầu xác minh nhóm cho hộ.", "blue");
+			frm.set_intro("Nhập thông tin chủ hộ và thông tin hộ, rồi lưu. Hệ thống sẽ tạo công dân Chủ hộ làm thành viên đầu tiên.", "blue");
 			frm.fields_dict.classification_history.$wrapper.html('<p class="text-muted">Lưu hồ sơ hộ trước khi thêm lịch sử phân loại.</p>');
 			return;
 		}
-		frm.set_intro("Bước 2/2: Thêm công dân vào hộ. Nếu là chủ hộ, chọn quan hệ Chủ hộ; hệ thống sẽ liên kết công dân đó với hồ sơ hộ.", "blue");
+		frm.set_intro(frm.doc.head_citizen
+			? "Chủ hộ đã được liên kết với hồ sơ hộ. Bạn có thể thêm các thành viên khác."
+			: "Hồ sơ này chưa có công dân Chủ hộ. Hãy thêm công dân vào hộ và chọn quan hệ Chủ hộ.", "blue");
 		const actions = [];
 		if (frappe.model.can_create("Citizen")) {
 			actions.push({label: "Thêm công dân vào hộ", kind: "primary", onClick: () => frappe.new_doc("Citizen", {
