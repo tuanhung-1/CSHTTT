@@ -46,7 +46,7 @@ class TargetGroupAssignment(Document):
 			if not self.verification_case or frappe.flags.social_welfare_automatic_target_assignment != self.verification_case:
 				frappe.throw("Hệ thống tự gán nhóm khi hồ sơ xác minh có kết luận xác nhận.", frappe.PermissionError)
 			if self.status != "ACTIVE" or self.void_reason:
-				frappe.throw("Gán nhóm mới phải ở trạng thái ACTIVE.")
+				frappe.throw("Bản gán nhóm mới phải ở trạng thái đang có hiệu lực.")
 			verification = frappe.get_doc("Verification Case", self.verification_case, for_update=True)
 			verification.check_permission("read")
 			if verification.status != "COMPLETED" or verification.conclusion != "CONFIRMED" or verification.question_type != "TARGET_GROUP":

@@ -52,6 +52,7 @@ window.wardTargets = {
                         frappe.set_route("Form", "Verification Case", name);
                     }});
                     dialog.$wrapper.addClass("ward-grouped-dialog");
+                    dialog.get_field("target_group").$wrapper.addClass("ward-target-name-only");
                     dialog.set_value("subject", [frm.doc.name, subjectName].filter(Boolean).join(" · "));
                     dialog.set_value("verification_case", "Tự động tạo khi gửi");
                     dialog.set_value("status", "Chờ xác minh");

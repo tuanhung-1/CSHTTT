@@ -12,11 +12,11 @@
         REQUESTED: "Cán bộ gửi yêu cầu", CLAIMED: "Người xác minh nhận hồ sơ", CONCLUDED: "Người xác minh ghi kết luận",
         SELECTED: "Được chọn", REMOVED: "Đã loại khỏi đợt", PENDING: "Chờ chi", PAID: "Đã chi", FAILED: "Thất bại", CANCELLED: "Đã hủy",
         AWAITING_REVIEW: "Chờ nhận xác minh", IN_REVIEW: "Đang xác minh", CONFIRMED: "Đã xác nhận", NOT_CONFIRMED: "Không xác nhận", INSUFFICIENT: "Chưa đủ căn cứ",
-        Draft: "Nháp", Submitted: "Đã tiếp nhận", Reviewing: "Đang xác minh", "Pending Approval": "Chờ lãnh đạo duyệt",
+        Draft: "Bản nháp", Submitted: "Đã tiếp nhận", Reviewing: "Đang xác minh", "Pending Approval": "Chờ lãnh đạo duyệt",
         Returned: "Yêu cầu bổ sung", Approved: "Đã phê duyệt", Rejected: "Đã từ chối", Paid: "Đã xác nhận chi",
         poor: "Hộ nghèo", near_poor: "Hộ cận nghèo", disaster: "Ảnh hưởng thiên tai", policy: "Diện chính sách", other: "Khác",
-        "Poor Household": "Hộ nghèo", "Near-poor Household": "Hộ cận nghèo", Normal: "Không thuộc hộ nghèo/cận nghèo", EXISTING: "Đã có khoản hỗ trợ",
-        Normal: "Không thuộc hộ nghèo/cận nghèo",
+        "Poor Household": "Hộ nghèo", "Near-poor Household": "Hộ cận nghèo", Normal: "Không thuộc hộ nghèo hoặc cận nghèo", EXISTING: "Đã có khoản hỗ trợ",
+        DEFICIENT: "Thiếu", MET: "Không thiếu", MISSING: "Chưa có dữ liệu",
         Male: "Nam", Female: "Nữ", Other: "Khác", Head: "Chủ hộ", Spouse: "Vợ hoặc chồng",
         Child: "Con", Parent: "Cha hoặc mẹ",
     };
@@ -37,7 +37,7 @@
         "Disbursement": ["beneficiary_type", "support_type", "status"],
         "Support Application": ["beneficiary_type"],
     };
-    const label = value => labels[value] || value || "";
+    const label = value => value ? (Object.hasOwn(labels, value) ? labels[value] : __(value)) : "";
     const ageOperators = {GTE: "Từ tuổi trở lên", LTE: "Đến tuổi trở xuống", EQ: "Đúng tuổi", BETWEEN: "Trong khoảng tuổi"};
     const ruleBeneficiaries = {Citizen: "Cư dân", Household: "Hộ gia đình"};
     const ruleBeneficiary = value => ruleBeneficiaries[value] || "";
@@ -45,7 +45,8 @@
         GTE: `từ ${from} tuổi trở lên`, LTE: `đến ${from} tuổi trở xuống`,
         EQ: `đúng ${from} tuổi`, BETWEEN: `từ ${from} đến ${to} tuổi`,
     }[operator] || "");
-    const reason = value => String(value || "").replace(/\b(PASS|FAIL|UNKNOWN)\b/g, code => label(code));
+    const statusCodes = /(?<![\w-])(?:PASS|FAIL|UNKNOWN|NEED_VERIFICATION|NOT_ELIGIBLE|ELIGIBLE|NOT_RUN|QUEUED|RUNNING|COMPLETED|FAILED|CANCELLED|AWAITING_REVIEW|IN_REVIEW|CONFIRMED|NOT_CONFIRMED|INSUFFICIENT|DRAFT|ACTIVE|EXPIRED|VOID|SUBMITTED|APPROVED|REJECTED|RETURNED|PENDING|PAID|EXISTING|SELECTED|REMOVED)(?![\w-])/g;
+    const reason = value => String(value || "").replace(statusCodes, label);
     const escape = value => frappe.utils.escape_html(String(value == null ? "" : value));
     const displayValue = value => String(value || "").split(",").map(part => label(part.trim())).join(", ") || "Chưa có dữ liệu";
     const targetGroupQuery = beneficiaryType => ({
@@ -100,6 +101,46 @@
         }
     }
 
+    function localizeTimeline(frm) {
+        const timeline = frm.timeline;
+        const renderVersions = timeline?.get_version_timeline_contents;
+        if (frm.meta?.module !== "Social Welfare" || !renderVersions || timeline._wardLocalized) return;
+
+        function translateChanges(changes, doctype) {
+            if (!doctype) return changes;
+            const workflowField = frappe.workflow.get_state_fieldname(doctype);
+            return changes?.map(([field, before, after]) => {
+                const df = frappe.meta.get_docfield(doctype, field, frm.docname);
+                if (df?.fieldtype !== "Select" && field !== workflowField) return [field, before, after];
+                return [field, label(before), label(after)];
+            });
+        }
+
+        // Frappe renders saved version values verbatim. Translate only the timeline's copy.
+        timeline.get_version_timeline_contents = function () {
+            const docInfo = this.doc_info;
+            if (!docInfo?.versions?.length) return renderVersions.call(this);
+
+            const versions = docInfo.versions.map(version => {
+                if (!version.data) return version;
+                const data = JSON.parse(version.data);
+                data.changed = translateChanges(data.changed, frm.doctype);
+                data.row_changed = data.row_changed?.map(([field, index, name, changes]) => [
+                    field, index, name, translateChanges(changes, frm.fields_dict[field]?.grid?.doctype),
+                ]);
+                return {...version, data: JSON.stringify(data)};
+            });
+
+            this.doc_info = {...docInfo, versions};
+            try {
+                return renderVersions.call(this);
+            } finally {
+                this.doc_info = docInfo;
+            }
+        };
+        timeline._wardLocalized = true;
+    }
+
     function mountActions(frm, actions, description, {title = "Thao tác tiếp theo", summary = "", warning = false} = {}) {
         const field = frm.fields_dict.ward_action_panel;
         if (!field) return;
@@ -129,6 +170,7 @@
     $(document).on("form-refresh.ward-ui", (_event, frm) => {
         if (!frm) return;
         localizeForm(frm);
+        localizeTimeline(frm);
         if (workflowForms.has(frm.doctype)) $(frm.wrapper).addClass("ward-form ward-grouped-form");
     });
 })();

@@ -57,7 +57,7 @@ def submit_batch(name):
 	batch = frappe.get_doc("Approval Batch", name)
 	batch.check_permission("read")
 	if batch.status != "DRAFT" or not batch.total_beneficiaries:
-		frappe.throw("Đợt cần có ít nhất một đối tượng được chọn ở trạng thái DRAFT.")
+		frappe.throw("Đợt trình phải ở trạng thái bản nháp và có ít nhất một đối tượng được chọn.")
 	for item in batch.items:
 		if item.selection_status == "SELECTED":
 			frappe.db.sql("SELECT name FROM `tabEligibility Result` WHERE name=%s FOR UPDATE", item.eligibility_result)

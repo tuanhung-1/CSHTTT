@@ -36,6 +36,7 @@
   "basis",
   "conclusion_evidence_file",
   "snapshot_section",
+  "ward_snapshot_view",
   "form_snapshot"
  ],
  "fields": [
@@ -48,7 +49,7 @@
   {"fieldname": "request_note_section", "label": "Yêu cầu đối chiếu", "fieldtype": "Section Break"},
   {"fieldname": "conclusion_section", "label": "Kết luận", "fieldtype": "Section Break", "depends_on": "eval:doc.event_type=='CONCLUDED'"},
   {"fieldname": "conclusion_column", "fieldtype": "Column Break"},
-  {"fieldname": "snapshot_section", "label": "Bản sao form tại thời điểm ghi", "fieldtype": "Section Break", "collapsible": 1},
+  {"fieldname": "snapshot_section", "label": "Thông tin được lưu tại thời điểm xác minh", "fieldtype": "Section Break"},
   {"fieldname": "event_type", "label": "Sự kiện", "fieldtype": "Select", "options": "REQUESTED\nCLAIMED\nCONCLUDED", "read_only": 1, "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
   {"fieldname": "event_label", "label": "Diễn giải", "fieldtype": "Data", "read_only": 1},
   {"fieldname": "verification_case", "label": "Hồ sơ xác minh", "fieldtype": "Link", "options": "Verification Case", "read_only": 1, "reqd": 1, "in_list_view": 1, "in_standard_filter": 1, "search_index": 1},
@@ -73,7 +74,8 @@
   {"fieldname": "finding", "label": "Nội dung kết luận", "fieldtype": "Small Text", "read_only": 1},
   {"fieldname": "basis", "label": "Căn cứ xác minh", "fieldtype": "Small Text", "read_only": 1},
   {"fieldname": "conclusion_evidence_file", "label": "Tệp minh chứng của người xác minh", "fieldtype": "Attach", "read_only": 1},
-  {"fieldname": "form_snapshot", "label": "Dữ liệu form (JSON)", "fieldtype": "Long Text", "read_only": 1}
+  {"fieldname": "ward_snapshot_view", "label": "Thông tin đối chiếu", "fieldtype": "HTML"},
+  {"fieldname": "form_snapshot", "label": "Dữ liệu form (JSON)", "fieldtype": "Long Text", "read_only": 1, "hidden": 1}
  ],
  "permissions": [
   {"role": "Social Welfare Officer", "read": 1, "report": 1},

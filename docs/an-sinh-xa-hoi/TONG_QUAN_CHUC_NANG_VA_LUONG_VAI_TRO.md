@@ -93,7 +93,7 @@ Danh sách và form dùng bộ lọc, sắp xếp, cấu hình cột, phân tran
 
 | Bước | Ai làm | Kết quả cần có |
 |---|---|---|
-| Tạo **Chính sách** | Officer | Mã, tên, loại đối tượng `Household`, `Citizen` hoặc `Both`, nội dung và cờ đang áp dụng |
+| Tạo **Chính sách** | Officer | Mã, tên, loại đối tượng `Household` hoặc `Citizen`, nội dung và cờ đang áp dụng |
 | Tạo **Phiên bản chính sách** | Officer | Số phiên bản duy nhất trong chính sách, ngày bắt đầu, ngày kết thúc nếu có, căn cứ pháp lý, tệp văn bản nếu có, trạng thái `DRAFT` |
 | Thêm **Quy tắc xét duyệt** | Officer | Mỗi quy tắc có mã riêng trong phiên bản, tên, điều kiện, phép kiểm tra, cách xử lý thiếu dữ liệu, thứ tự, cờ bắt buộc và lời giải thích nếu có |
 | Kích hoạt phiên bản | Manager | Kiểm tra ít nhất một quy tắc, chính sách đang áp dụng, khoảng hiệu lực hợp lệ và không chồng với phiên bản `ACTIVE` khác của cùng chính sách. Lưu `ACTIVE` để hệ thống ghi người và thời điểm phê duyệt |

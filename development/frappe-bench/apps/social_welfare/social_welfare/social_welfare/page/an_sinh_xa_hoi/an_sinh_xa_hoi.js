@@ -256,7 +256,7 @@ frappe.pages["an-sinh-xa-hoi"].on_page_load = function (wrapper) {
                         await frappe.call({method: "social_welfare.rag.index_file", args: {file_url: file.file_url}});
                         frappe.show_alert({message: "Đã nhận tài liệu. Hệ thống đang tạo chỉ mục.", indicator: "green"});
                     } catch (error) {
-                        frappe.msgprint("Không thể nạp tài liệu. Hãy kiểm tra định dạng và cấu hình RAG.");
+                        frappe.msgprint("Không thể nạp tài liệu. Hãy kiểm tra định dạng tệp và cấu hình trợ lý tài liệu.");
                     }
                 },
             });

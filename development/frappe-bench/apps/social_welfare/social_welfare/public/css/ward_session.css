@@ -42,6 +42,11 @@ body:is(
 .ward-status.ward-tone-negative{background:#fbe6e1;color:#9a4034}
 .ward-target-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 
+.ward-target-name-only .awesomplete [role="option"] > p > :is(br, span.small) {
+    display: none;
+}
+
+
 .ward-classification-indicators {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
