@@ -1,4 +1,4 @@
-"""Shared policy-document RAG for authenticated Social Welfare users."""
+"""Shared policy-document RAG for authenticated users."""
 
 import json
 import os
@@ -9,7 +9,8 @@ from pathlib import Path
 
 import frappe
 
-from social_welfare import has_app_permission
+from social_welfare import has_chat_permission
+from social_welfare.chat_intents import answer_small_talk
 from social_welfare.rag_helpers import GeminiClient, RAGError, extract_pages, split_text
 
 
@@ -23,7 +24,7 @@ def _model():
 
 
 def _require_user():
-	if frappe.session.user == "Guest" or not has_app_permission():
+	if not has_chat_permission():
 		frappe.throw("Bạn không có quyền sử dụng trợ lý tài liệu.", frappe.PermissionError)
 
 
@@ -33,14 +34,32 @@ def _require_admin():
 		frappe.throw("Chỉ quản trị viên được nạp tài liệu chung.", frappe.PermissionError)
 
 
+RAG_CATEGORIES = {"subject", "individual", "household"}
+
+
+def _category_for_filename(filename):
+	match = re.match(r"^(CN|HG)\d+", filename or "", re.IGNORECASE)
+	return {"CN": "individual", "HG": "household"}.get(match.group(1).upper(), "subject") if match else "subject"
+
+
 def create_tables():
 	"""Run during site migration; vectors stay in the site's MariaDB database."""
 	frappe.db.sql_ddl("""CREATE TABLE IF NOT EXISTS `sw_rag_document` (
 		`name` varchar(36) PRIMARY KEY, `file_name` varchar(255) NOT NULL,
 		`file_url` varchar(500) NOT NULL, `model` varchar(100) NOT NULL,
+		`category` varchar(20) NOT NULL DEFAULT 'subject',
 		`status` varchar(20) NOT NULL, `error` varchar(500) NOT NULL DEFAULT '',
+		`file_data` longblob NULL,
 		`created_at` datetime NOT NULL
 	) ENGINE=InnoDB""")
+	if not frappe.db.sql("SHOW COLUMNS FROM `sw_rag_document` LIKE 'file_data'"):
+		frappe.db.sql_ddl("ALTER TABLE `sw_rag_document` ADD COLUMN `file_data` longblob NULL")
+	if not frappe.db.sql("SHOW COLUMNS FROM `sw_rag_document` LIKE 'category'"):
+		frappe.db.sql_ddl("ALTER TABLE `sw_rag_document` ADD COLUMN `category` varchar(20) NOT NULL DEFAULT 'subject'")
+		frappe.db.sql("""UPDATE sw_rag_document SET category=CASE
+			WHEN UPPER(file_name) REGEXP '^CN[0-9]+' THEN 'individual'
+			WHEN UPPER(file_name) REGEXP '^HG[0-9]+' THEN 'household'
+			ELSE 'subject' END""")
 	frappe.db.sql_ddl("""CREATE TABLE IF NOT EXISTS `sw_rag_chunk` (
 		`name` varchar(60) PRIMARY KEY, `document` varchar(36) NOT NULL,
 		`page` varchar(20) NOT NULL DEFAULT '', `content` text NOT NULL,
@@ -62,8 +81,8 @@ def import_legacy_sqlite(path):
 		if any(len(json.loads(chunk["vector"])) != 768 for chunk in chunks):
 			raise ValueError("Legacy embedding dimensions differ from 768")
 		frappe.db.sql(
-			"INSERT INTO sw_rag_document (name,file_name,file_url,model,status,created_at) VALUES (%s,%s,%s,%s,'ready',NOW())",
-			(document["id"], document["filename"], "legacy:RAG", document["embedding_model"]),
+			"INSERT INTO sw_rag_document (name,file_name,file_url,model,category,status,created_at) VALUES (%s,%s,%s,%s,%s,'ready',NOW())",
+			(document["id"], document["filename"], "legacy:RAG", document["embedding_model"], _category_for_filename(document["filename"])),
 		)
 		for chunk in chunks:
 			frappe.db.sql(
@@ -86,8 +105,47 @@ def status():
 	return {"configured": bool(_model().configured), "documents": rows, "can_index": frappe.session.user == "Administrator"}
 
 
+@frappe.whitelist()
+def document_status(document):
+	"""Return indexing progress for one document."""
+	_require_user()
+	rows = frappe.db.sql(
+		"SELECT name, file_name, status, error FROM sw_rag_document WHERE name=%s",
+		document,
+		as_dict=True,
+	)
+	if not rows:
+		frappe.throw("Không tìm thấy tài liệu đã nạp.")
+	return rows[0]
+
+
+@frappe.whitelist()
+def manage_documents():
+	"""List every indexed document for the administrator's RAG dashboard."""
+	_require_admin()
+	return frappe.db.sql(
+		"""SELECT name, file_name, category, status, error, created_at
+		FROM sw_rag_document ORDER BY created_at DESC, name DESC""",
+		as_dict=True,
+	)
+
+
 @frappe.whitelist(methods=["POST"])
-def index_file(file_url):
+def delete_document(document):
+	"""Remove a document and its vectors from the shared RAG index."""
+	_require_admin()
+	rows = frappe.db.sql("SELECT status FROM sw_rag_document WHERE name=%s FOR UPDATE", document, as_dict=True)
+	if not rows:
+		frappe.throw("Không tìm thấy tài liệu RAG.")
+	if rows[0].status == "pending":
+		frappe.throw("Tài liệu đang được xử lý. Hãy chờ xử lý xong rồi xóa.")
+	frappe.db.sql("DELETE FROM sw_rag_chunk WHERE document=%s", document)
+	frappe.db.sql("DELETE FROM sw_rag_document WHERE name=%s", document)
+	return {"deleted": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def index_file(file_url, category=None):
 	_require_admin()
 	model = _model()
 	if not model.configured:
@@ -96,16 +154,27 @@ def index_file(file_url):
 	if not file_name:
 		frappe.throw("Không tìm thấy tệp đã tải lên.")
 	file_doc = frappe.get_doc("File", file_name)
+	category = category or _category_for_filename(file_doc.file_name)
+	if category not in RAG_CATEGORIES:
+		frappe.throw("Mục tài liệu RAG không hợp lệ.")
 	if not file_doc.is_private:
-		frappe.throw("Chỉ nạp tệp riêng tư để kiểm soát nội dung nguồn.")
+		frappe.throw("Chỉ nạp tệp riêng tư để tài liệu không công khai ngoài chat.", frappe.PermissionError)
 	path = Path(file_doc.get_full_path())
 	if path.suffix.lower() not in {".pdf", ".docx", ".txt", ".md"} or path.stat().st_size > 12 * 1024 * 1024:
 		frappe.throw("Chỉ hỗ trợ PDF, DOCX, TXT, Markdown tối đa 12 MB.")
 	doc_id = str(uuid.uuid4())
 	frappe.db.sql(
-		"INSERT INTO sw_rag_document (name, file_name, file_url, model, status, created_at) VALUES (%s,%s,%s,%s,'pending',NOW())",
-		(doc_id, file_doc.file_name, file_url, model.embedding_model),
+		"INSERT INTO sw_rag_document (name, file_name, file_url, model, category, status, file_data, created_at) VALUES (%s,%s,%s,%s,%s,'pending',UNHEX(''),NOW())",
+		(doc_id, file_doc.file_name, file_url, model.embedding_model, category),
 	)
+	# SQL parameters containing arbitrary binary can be decoded as UTF-8 by the driver.
+	# Send bounded ASCII hex blocks and let MariaDB append their original bytes.
+	with path.open("rb") as source:
+		while block := source.read(512 * 1024):
+			frappe.db.sql(
+				"UPDATE sw_rag_document SET file_data=CONCAT(file_data, UNHEX(%s)) WHERE name=%s",
+				(block.hex(), doc_id),
+			)
 	frappe.enqueue("social_welfare.rag._index_file", queue="long", enqueue_after_commit=True, document=doc_id)
 	return {"name": doc_id, "status": "pending"}
 
@@ -142,13 +211,15 @@ def _index_file(document):
 def _source_path(document):
 	_require_user()
 	row = frappe.db.sql(
-		"SELECT name, file_name, file_url FROM sw_rag_document WHERE name=%s AND status='ready'",
+		"SELECT name, file_name, file_url, status FROM sw_rag_document WHERE name=%s",
 		document,
 		as_dict=True,
 	)
 	if not row:
 		frappe.throw("Không tìm thấy tài liệu nguồn.")
 	row = row[0]
+	if row.status != "ready":
+		_require_admin()
 	if row.file_url == "legacy:RAG":
 		if not re.fullmatch(r"[0-9a-f]{32}", row.name):
 			frappe.throw("Mã tài liệu nguồn không hợp lệ.")
@@ -176,7 +247,7 @@ def source_preview(document):
 
 @frappe.whitelist()
 def source_file(document):
-	"""Serve an indexed source to any authenticated app role."""
+	"""Serve an indexed source to any authenticated user."""
 	row, path = _source_path(document)
 	frappe.local.response.filename = row.file_name
 	frappe.local.response.filecontent = path.read_bytes()
@@ -184,12 +255,37 @@ def source_file(document):
 	frappe.local.response.type = "download"
 
 
+def _attachment_context(attachment):
+	"""Read a private upload owned by the current user for one question."""
+	file_doc = frappe.get_doc("File", attachment)
+	if not file_doc.is_private or file_doc.owner != frappe.session.user or file_doc.attached_to_doctype:
+		frappe.throw("Bạn không có quyền dùng tệp đính kèm này.", frappe.PermissionError)
+	path = Path(file_doc.get_full_path())
+	if path.suffix.lower() not in {".pdf", ".docx", ".txt", ".md"} or not path.is_file() or path.stat().st_size > 12 * 1024 * 1024:
+		frappe.throw("Chỉ hỗ trợ PDF, DOCX, TXT, Markdown tối đa 12 MB.")
+	text = "\n\n".join(f"Trang {page}:\n{content}" if page else content for page, content in extract_pages(path, file_doc.file_name)).strip()
+	if not text:
+		frappe.throw("Tệp đính kèm không có nội dung chữ để đọc.")
+	return file_doc.file_name, text[:60000], len(text) > 60000
+
+
 @frappe.whitelist(methods=["POST"])
-def ask(question):
+def ask(question, attachment=None):
 	_require_user()
 	question = (question or "").strip()
 	if not question or len(question) > 2000:
 		frappe.throw("Câu hỏi cần có nội dung và không vượt quá 2.000 ký tự.")
+	if attachment:
+		filename, content, truncated = _attachment_context(attachment)
+		model = _model()
+		if not model.configured:
+			return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}
+		if truncated:
+			content += "\n\n[Chỉ có 60.000 ký tự đầu của tệp; nội dung phía sau chưa được cung cấp.]"
+		return {"answer": model.chat_attachment(question, filename, content), "sources": [], "attachment_truncated": truncated}
+	conversational_answer = answer_small_talk(question)
+	if conversational_answer is not None:
+		return {"answer": conversational_answer, "sources": []}
 	from social_welfare.erp_chat import answer_erp_question
 
 	erp_answer = answer_erp_question(question)

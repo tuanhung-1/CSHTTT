@@ -3,7 +3,7 @@ from collections import Counter
 import frappe
 from frappe.utils import cint, getdate
 
-from social_welfare import has_app_permission
+from social_welfare import has_chat_permission
 from social_welfare.permissions import FINANCE, LEADER, OFFICER, VERIFIER, is_admin
 from social_welfare.social_welfare.doctype.household_classification.household_classification import (
 	get_effective_classification,
@@ -266,7 +266,7 @@ def policy_rules(policy_version):
 
 @frappe.whitelist()
 def dashboard():
-	if not has_app_permission():
+	if not has_chat_permission():
 		frappe.throw("Bạn không có quyền truy cập ứng dụng an sinh.", frappe.PermissionError)
 	roles = set(frappe.get_roles())
 	cards = []

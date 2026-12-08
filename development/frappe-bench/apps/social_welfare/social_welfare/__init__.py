@@ -3,6 +3,10 @@ import frappe
 __version__ = "0.0.1"
 
 
+def has_chat_permission():
+	return bool(frappe.session.user and frappe.session.user != "Guest")
+
+
 def has_app_permission():
 	if frappe.session.user == "Administrator":
 		return True
