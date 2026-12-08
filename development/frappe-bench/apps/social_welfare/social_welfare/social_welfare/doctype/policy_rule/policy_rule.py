@@ -21,7 +21,7 @@ class PolicyRule(Document):
 		if previous and self.policy_version != previous.policy_version:
 			frappe.throw("Không chuyển quy tắc sang phiên bản khác; hãy tạo quy tắc mới.")
 		if frappe.db.get_value("Policy Version", self.policy_version, "status") != "DRAFT":
-			frappe.throw("Chỉ được sửa quy tắc khi phiên bản chính sách ở trạng thái DRAFT.")
+			frappe.throw("Chỉ được sửa quy tắc khi phiên bản chính sách ở trạng thái bản nháp.")
 		self.validate_beneficiary_type()
 		self.validate_target_groups()
 		self.validate_age()

@@ -21,7 +21,7 @@ frappe.ui.form.on("Eligibility Result", {
         frm.fields_dict.ward_result_details.$wrapper.html(`<section class="ward-result-explanation">
             <div class="ward-result-table-title"><div><h3>Căn cứ xét hưởng</h3><p>${e(wardUI.reason(frm.doc.reason_summary || "Chưa có lý do tóm tắt."))}</p></div><span>${details.length} điều kiện</span></div>
             ${details.length ? `<div class="table-responsive"><table class="table ward-results-table"><thead><tr><th>Điều kiện</th><th>Dữ liệu ghi nhận</th><th>Yêu cầu</th><th>Kết quả</th><th>Giải thích</th></tr></thead><tbody>
-                ${details.map(row => `<tr><td><strong>${e(row.rule_name)}</strong></td><td>${e(wardUI.displayValue(row.actual_value))}</td><td>${e(row.expected_value ? wardUI.displayValue(row.expected_value) : "Không yêu cầu giá trị")}</td><td>${wardUI.status(row.evaluation)}</td><td>${e(row.reason || "")}</td></tr>`).join("")}
+                ${details.map(row => `<tr><td><strong>${e(row.rule_name)}</strong></td><td>${e(wardUI.displayValue(row.actual_value))}</td><td>${e(row.expected_value ? wardUI.displayValue(row.expected_value) : "Không yêu cầu giá trị")}</td><td>${wardUI.status(row.evaluation)}</td><td>${e(wardUI.reason(row.reason))}</td></tr>`).join("")}
             </tbody></table></div>` : '<p class="ward-empty">Không có điều kiện chi tiết được lưu cho kết quả này.</p>'}
             ${frappe.model.can_read("Eligibility Run") ? `<div class="ward-related"><div><strong>Lần rà soát gốc</strong><span>${e(frm.doc.eligibility_run)}</span></div><button type="button" class="btn btn-default ward-back-run">← Quay lại lần rà soát</button></div>` : ""}
         </section>`);

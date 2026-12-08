@@ -40,7 +40,7 @@ async function renderHistory(frm) {
         <th>Thời điểm</th><th>Sự kiện</th><th>Hồ sơ</th><th>Nội dung</th><th>Người thực hiện</th></tr></thead><tbody>
         ${rows.map(row => `<tr${row.verification_case === caseName ? ' class="is-current"' : ""}>
             <td>${e(frappe.datetime.str_to_user(row.event_at))}</td>
-            <td>${e(wardUI.label(row.event_type))}${row.target_group ? `<br><small>${e(row.target_group)}</small>` : ""}</td>
+            <td><a href="/desk/verification-history/${encodeURIComponent(row.name)}">${e(wardUI.label(row.event_type))}</a>${row.target_group ? `<br><small>${e(row.target_group)}</small>` : ""}</td>
             <td><a href="/desk/verification-case/${encodeURIComponent(row.verification_case)}">${e(row.verification_case)}</a></td>
             <td>${detail(row)}</td><td>${e(row.event_by || "")}</td></tr>`).join("")}</tbody></table></div>`);
 }

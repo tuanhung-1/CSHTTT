@@ -207,7 +207,7 @@ def screen_program(program_name):
 		frappe.throw("Ngày chốt phải nằm trong khoảng triển khai của chương trình.")
 	version = frappe.get_doc("Policy Version", program.policy_version)
 	if version.status != "ACTIVE" or not version.approved_by or not version.approved_on:
-		frappe.throw("Chỉ dùng phiên bản chính sách đã phê duyệt và ACTIVE.")
+		frappe.throw("Chỉ dùng phiên bản chính sách đã được phê duyệt và đang có hiệu lực.")
 	if getdate(version.effective_from) > cutoff or (version.effective_to and getdate(version.effective_to) < cutoff):
 		frappe.throw("Phiên bản chính sách không có hiệu lực tại ngày chốt.")
 	rules = load_rules(version.name)
