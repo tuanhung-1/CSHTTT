@@ -23,7 +23,7 @@
     const fieldsByDoctype = {
         "Policy": ["policy_type"],
         "Policy Version": ["status"],
-        "Policy Rule": ["beneficiary_type", "age_operator", "missing_behavior"],
+        "Policy Rule": ["beneficiary_type", "age_operator", "household_classification", "missing_behavior"],
         "Citizen": ["gender", "relationship"],
         "Target Group": ["beneficiary_type"],
         "Household Classification": ["classification"],

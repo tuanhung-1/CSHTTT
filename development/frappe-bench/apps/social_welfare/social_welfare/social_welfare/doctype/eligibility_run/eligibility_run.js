@@ -53,7 +53,7 @@ frappe.ui.form.on("Eligibility Run", {
                 selected.clear();
                 frappe.set_route("Form", "Approval Batch", name);
             },
-        }] : [], "Chọn các dòng đủ điều kiện sau khi xem căn cứ.", {title: "Lập đợt trình từ kết quả"});
+        }] : [], "Chọn các dòng đủ điều kiện sau khi xem căn cứ. Đối tượng đã có đợt đã trình hoặc đã duyệt của chương trình sẽ được hiển thị ngay trong danh sách.", {title: "Lập đợt trình từ kết quả"});
         const $button = frm.fields_dict.ward_action_panel.$wrapper.find(".ward-inline-actions-buttons .btn");
         const updateAction = () => $button.text(actionLabel()).prop("disabled", !resultsReady || !selected.size);
 
@@ -69,27 +69,29 @@ frappe.ui.form.on("Eligibility Run", {
         frappe.call({method: "social_welfare.eligibility.get_run_results", args: {run_name: runName}}).then(({message: rows}) => {
             if (!isCurrent()) return;
             rows = rows || [];
-            const eligible = new Set(rows.filter(row => row.result_status === "ELIGIBLE").map(row => row.name));
+            const eligibleRows = rows.filter(row => row.result_status === "ELIGIBLE");
+            const selectable = new Set(eligibleRows.filter(row => !row.already_in_batch).map(row => row.name));
             for (const name of selected) {
-                if (!eligible.has(name)) selected.delete(name);
+                if (!selectable.has(name)) selected.delete(name);
             }
             resultsReady = true;
 
             const options = [
                 ["ALL", "Tất cả", rows.length],
-                ["ELIGIBLE", "Đủ điều kiện", eligible.size],
+                ["ELIGIBLE", "Đủ điều kiện", eligibleRows.length],
+                ["IN_BATCH", "Đã có đợt trình", rows.filter(row => row.already_in_batch).length],
                 ["NEED_VERIFICATION", "Cần xác minh", rows.filter(row => row.result_status === "NEED_VERIFICATION").length],
                 ["NOT_ELIGIBLE", "Không đủ điều kiện", rows.filter(row => row.result_status === "NOT_ELIGIBLE").length],
             ];
             $preview.html(`<section class="ward-results">
                 <div class="ward-results-head"><div><h3>Danh sách đã rà soát</h3></div>
-                    <label class="ward-search-label">Tìm đối tượng hoặc lý do<input type="search" class="form-control ward-result-search" value="${e(view.query)}" placeholder="Nhập mã hoặc lý do…"></label>
+                    <label class="ward-search-label">Tìm đối tượng, lý do hoặc mã đợt<input type="search" class="form-control ward-result-search" value="${e(view.query)}" placeholder="Nhập mã đối tượng, đợt hoặc lý do…"></label>
                 </div>
                 <div class="ward-filter-tabs" role="group" aria-label="Lọc kết quả">
                     ${options.map(([key, label, count]) => `<button type="button" class="ward-filter-tab" data-filter="${e(key)}">${e(label)} <strong>${number(count)}</strong></button>`).join("")}
                 </div>
                 <div class="table-responsive"><table class="table ward-results-table"><thead><tr>
-                    ${canCreate ? '<th scope="col">Chọn</th>' : ""}<th scope="col">Đối tượng</th><th scope="col">Kết quả</th><th scope="col">Lý do</th><th scope="col">Căn cứ</th>
+                    ${canCreate ? '<th scope="col">Chọn</th>' : ""}<th scope="col">Đối tượng</th><th scope="col">Kết quả</th><th scope="col">Lý do</th><th scope="col">Đợt trình</th><th scope="col">Căn cứ</th>
                 </tr></thead><tbody></tbody></table></div>
                 <p class="ward-empty ward-results-empty" hidden>Không có đối tượng phù hợp với bộ lọc.</p>
                 <div class="ward-results-footer" role="status"></div>
@@ -105,8 +107,14 @@ frappe.ui.form.on("Eligibility Run", {
             );
             const renderRows = () => {
                 const search = view.query.toLocaleLowerCase("vi");
-                const shown = rows.filter(row => (view.filter === "ALL" || row.result_status === view.filter) &&
-                    (!search || `${row.citizen || row.household} ${row.reason_summary || ""} ${wardUI.reason(row.reason_summary)}`.toLocaleLowerCase("vi").includes(search)));
+                const shown = rows.filter(row => {
+                    const matchesFilter = view.filter === "ALL" || row.result_status === view.filter
+                        || (view.filter === "IN_BATCH" && row.already_in_batch);
+                    if (!matchesFilter || !search) return matchesFilter;
+                    const batchNames = (row.approval_batches || []).map(batch => batch.name).join(" ");
+                    const text = `${row.citizen || row.household} ${row.reason_summary || ""} ${wardUI.reason(row.reason_summary)} ${batchNames}`;
+                    return text.toLocaleLowerCase("vi").includes(search);
+                });
                 visibleCount = shown.length;
                 $filters.each(function () {
                     const active = view.filter === this.dataset.filter;
@@ -114,10 +122,15 @@ frappe.ui.form.on("Eligibility Run", {
                 });
                 $rows.html(shown.map(row => {
                     const subject = e(row.citizen || row.household);
-                    const checkbox = eligible.has(row.name) ? `<input class="ward-result-select" type="checkbox" value="${e(row.name)}" aria-label="Chọn ${subject}" ${selected.has(row.name) ? "checked" : ""}>` : "";
+                    const checkbox = selectable.has(row.name) ? `<input class="ward-result-select" type="checkbox" value="${e(row.name)}" aria-label="Chọn ${subject}" ${selected.has(row.name) ? "checked" : ""}>` : "";
+                    const batches = row.approval_batches || [];
+                    const batchLinks = batches.length ? batches.map(batch =>
+                        `<small><a href="/desk/approval-batch/${encodeURIComponent(batch.name)}">${e(batch.name)}</a> · ${e(wardUI.label(batch.status))}</small>`
+                    ).join("") : (row.already_in_batch ? '<small>Đã có đợt trình</small>' : "—");
                     return `<tr>${canCreate ? `<td>${checkbox}</td>` : ""}
                         <td><strong>${subject}</strong><small>${e(wardUI.label(row.beneficiary_type))}</small></td>
                         <td>${wardUI.status(row.result_status)}</td><td>${e(wardUI.reason(row.reason_summary))}</td>
+                        <td>${batchLinks}</td>
                         <td><button type="button" class="btn btn-default ward-open-result" data-name="${e(row.name)}" aria-label="Xem căn cứ của ${subject}">Xem căn cứ</button></td></tr>`;
                 }).join(""));
                 $empty.prop("hidden", Boolean(shown.length));

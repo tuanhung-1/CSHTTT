@@ -57,7 +57,11 @@
             </div>
             <div class="ward-preview-backdrop" hidden>
                 <section class="ward-preview-dialog" role="dialog" aria-modal="true" aria-label="Đọc tài liệu nguồn">
-                    <header class="ward-preview-heading"><h2 class="ward-preview-title">Tài liệu nguồn</h2><button type="button" class="ward-preview-close" aria-label="Đóng tài liệu">×</button></header>
+                    <header class="ward-preview-heading">
+                        <h2 class="ward-preview-title">Tài liệu nguồn</h2>
+                        <a class="ward-preview-download ward-rag-action" download>Tải tệp gốc</a>
+                        <button type="button" class="ward-preview-close" aria-label="Đóng tài liệu">×</button>
+                    </header>
                     <div class="ward-preview-body"></div>
                 </section>
             </div>`).appendTo(document.body);
@@ -89,31 +93,67 @@
 
     function bindChatPreview(chat) {
         const preview = chat.find(".ward-preview-backdrop");
-        const closePreview = () => { preview.prop("hidden", true); chat.find(".ward-preview-body").empty(); };
+        const body = chat.find(".ward-preview-body");
+        const download = chat.find(".ward-preview-download").hide();
+        let opener;
+        let request = 0;
+        let wordPreviewUrl;
+        const clearBody = () => {
+            body.empty();
+            if (wordPreviewUrl) URL.revokeObjectURL(wordPreviewUrl);
+            wordPreviewUrl = undefined;
+        };
+        const closePreview = () => {
+            request++;
+            preview.prop("hidden", true);
+            clearBody();
+            opener?.focus();
+        };
         chat.find(".ward-preview-close").on("click", closePreview);
         preview.on("click", event => { if (event.target === preview[0]) closePreview(); });
         preview.on("keydown", event => { if (event.key === "Escape") closePreview(); });
-        chat.on("click", ".ward-source-link", async function (event) {
+        chat.on("click", ".ward-source-link, .ward-rag-preview", async function (event) {
             event.preventDefault();
+            opener = this;
+            const currentRequest = ++request;
             const document = decodeURIComponent(this.dataset.document);
             const pageNumber = this.dataset.page;
+            download.hide();
             preview.prop("hidden", false);
             chat.find(".ward-preview-title").text("Đang mở tài liệu…");
-            chat.find(".ward-preview-body").text("Đang tải nội dung…");
+            clearBody();
+            body.text("Đang tải nội dung…");
             chat.find(".ward-preview-close").trigger("focus");
             try {
                 const {message: source} = await frappe.call({method: "social_welfare.rag.source_preview", args: {document}});
+                if (currentRequest !== request) return;
                 chat.find(".ward-preview-title").text(source.filename);
-                const body = chat.find(".ward-preview-body").empty();
+                download.attr("href", sourceUrl({document, filename: source.filename})).show();
+                body.empty();
                 if (source.pdf) {
                     const pdfSource = sourceUrl({document, page: pageNumber, filename: source.filename});
                     $('<iframe title="Tài liệu PDF"></iframe>').attr("src", pdfSource).appendTo(body);
-                } else {
-                    $('<div class="ward-preview-text"></div>').text(source.content || "Tài liệu không có nội dung văn bản.").appendTo(body);
-                    if (source.truncated) $('<p class="ward-preview-note">Nội dung quá dài; bản xem trước hiển thị 300.000 ký tự đầu.</p>').appendTo(body);
+                    return;
                 }
+                if (source.filename.toLowerCase().endsWith(".docx")) {
+                    body.text("Đang dựng bản xem Word…");
+                    const params = new URLSearchParams({document});
+                    const response = await fetch("/api/method/social_welfare.rag.source_word_preview?" + params)
+                        .catch(() => null);
+                    if (response?.ok && response.headers.get("Content-Type")?.startsWith("application/pdf")) {
+                        const pdf = await response.blob();
+                        if (currentRequest !== request) return;
+                        wordPreviewUrl = URL.createObjectURL(pdf);
+                        $('<iframe title="Bản xem tài liệu Word"></iframe>').attr("src", wordPreviewUrl).appendTo(body.empty());
+                        return;
+                    }
+                    if (currentRequest !== request) return;
+                    $('<p class="ward-preview-note">Chưa mở được bố cục Word. Bạn có thể đọc văn bản bên dưới hoặc tải tệp gốc.</p>').appendTo(body.empty());
+                }
+                $('<div class="ward-preview-text"></div>').text(source.content || "Tài liệu không có nội dung văn bản.").appendTo(body);
+                if (source.truncated) $('<p class="ward-preview-note">Nội dung quá dài; bản xem trước hiển thị 300.000 ký tự đầu.</p>').appendTo(body);
             } catch (error) {
-                chat.find(".ward-preview-body").text("Không mở được tài liệu. Vui lòng thử lại.");
+                if (currentRequest === request) body.text("Không mở được tài liệu. Vui lòng thử lại.");
             }
         });
     }
@@ -170,9 +210,9 @@
                     if (row.error) $('<p class="ward-rag-error"></p>').text(row.error).appendTo(card);
                     const actions = $('<div class="ward-rag-actions"></div>').appendTo(card);
                     if (row.status === "ready" || canManage) {
-                        $('<a class="ward-rag-action" target="_blank" rel="noopener noreferrer">Mở xem</a>')
-                            .attr("href", sourceUrl({document: row.name, filename: row.file_name}))
-                            .attr("title", "Mở tệp gốc; DOCX có thể được tải xuống để xem")
+                        $('<button type="button" class="ward-rag-action ward-rag-preview" aria-haspopup="dialog">Mở xem</button>')
+                            .attr("data-document", encodeURIComponent(row.name))
+                            .attr("aria-label", "Mở xem " + row.file_name)
                             .appendTo(actions);
                     } else {
                         $('<span class="ward-rag-unavailable">Chưa sẵn sàng</span>').appendTo(actions);

@@ -13,6 +13,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 
 ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf", ".docx"}
@@ -62,6 +64,46 @@ def extract_pages(path: Path, filename: str) -> list[tuple[str, str]]:
             raise RAGError("Không trích xuất được nội dung PDF.") from exc
         return [(str(index), text) for index, text in enumerate(result.stdout.decode("utf-8", "replace").split("\f"), 1)]
     raise RAGError("Chỉ hỗ trợ PDF, DOCX, TXT và Markdown.")
+
+
+def render_docx_preview(path: Path) -> bytes:
+    """Render a Word document locally with a separate profile for each request."""
+    if path.stat().st_size > MAX_FILE_BYTES:
+        raise RAGError("Tệp Word vượt quá giới hạn xem trước.")
+
+    with TemporaryDirectory(prefix="ward-word-preview-") as temp_dir:
+        workdir = Path(temp_dir)
+        profile = workdir / "profile"
+        profile_user = profile / "user"
+        profile_user.mkdir(parents=True)
+        (profile_user / "registrymodifications.xcu").write_text(
+            """<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+            <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
+              <prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>
+              <prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop>
+            </item>
+            </oor:items>""",
+            encoding="utf-8",
+        )
+        document = workdir / "document.docx"
+        copyfile(path, document)
+        try:
+            subprocess.run(
+                [
+                    "soffice", f"-env:UserInstallation={profile.as_uri()}",
+                    "--headless", "--convert-to", "pdf:writer_pdf_Export",
+                    "--outdir", str(workdir), str(document),
+                ],
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            pdf = document.with_suffix(".pdf").read_bytes()
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            raise RAGError("Không mở được bản xem theo bố cục Word.") from exc
+        if not pdf.startswith(b"%PDF-"):
+            raise RAGError("Không mở được bản xem theo bố cục Word.")
+        return pdf
 
 
 def split_text(text: str, max_chars: int = 1200, overlap: int = 160) -> list[str]:

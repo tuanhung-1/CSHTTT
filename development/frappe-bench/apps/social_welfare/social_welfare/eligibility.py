@@ -1,16 +1,18 @@
 """Deterministic, explainable screening of household and citizen beneficiaries."""
 
 import json
+from collections import defaultdict
 from contextlib import contextmanager
 
 import frappe
-from frappe.utils import getdate, now_datetime, nowdate
+from frappe.utils import cint, getdate, now_datetime, nowdate
 
 from social_welfare.permissions import OFFICER, is_admin
-from social_welfare.verification import negative_target_group_verified
+from social_welfare.verification import OPEN_STATUSES, negative_target_group_verified
 from social_welfare.social_welfare.doctype.household_classification.household_classification import (
 	get_effective_classification,
 )
+from social_welfare.social_welfare.doctype.policy_rule.policy_rule import HOUSEHOLD_CLASSIFICATION_OPTIONS
 
 
 @contextmanager
@@ -68,7 +70,10 @@ def load_rules(policy_version):
 	"""Rules of one version with their group lists expanded, ready to evaluate and to snapshot."""
 	rules = frappe.get_all(
 		"Policy Rule", filters={"policy_version": policy_version},
-		fields=["name", "rule_code", "rule_name", "beneficiary_type", "age_operator", "age_from", "age_to", "missing_behavior", "priority", "is_required", "message"],
+		fields=[
+			"name", "rule_code", "rule_name", "beneficiary_type", "age_operator", "age_from", "age_to",
+			"household_classification", "missing_behavior", "priority", "is_required", "message",
+		],
 		order_by="priority asc, name asc",
 	)
 	for rule in rules:
@@ -130,14 +135,32 @@ def evaluate(actual, operator, expected, missing_behavior="NEED_VERIFICATION"):
 	return "PASS" if passed else "FAIL"
 
 
+def evaluate_target_groups(beneficiary_type, name, actual, expected, cutoff, *,
+		required=True, missing_behavior="NEED_VERIFICATION"):
+	if set(actual).intersection(expected):
+		return "PASS", None
+	if (required or not actual) and all(
+		negative_target_group_verified(beneficiary_type, name, group, cutoff) for group in expected
+	):
+		return "FAIL", "Đã xác minh không thuộc nhóm đối tượng yêu cầu tại ngày chốt."
+	if required:
+		return "UNKNOWN", "Chưa đủ căn cứ xác định có thuộc nhóm yêu cầu tại ngày chốt."
+	return evaluate(actual, "IN", ",".join(expected), missing_behavior), None
+
+
 def evaluate_candidate(program, rules, beneficiary_type, name, cutoff):
 	snapshot = candidate_snapshot(beneficiary_type, name, cutoff)
 	details = []
 	if beneficiary_type == "Citizen":
 		required_group = program.target_group_ref
 		if required_group:
-			result = "PASS" if required_group in snapshot["target_groups"] else "FAIL"
-			details.append({"rule_code": "PROGRAM_TARGET", "rule_name": "Nhóm đối tượng chương trình", "actual_value": ", ".join(snapshot["target_groups"]), "expected_value": required_group, "evaluation": result, "reason": "Có nhóm còn hiệu lực" if result == "PASS" else "Không có nhóm còn hiệu lực"})
+			actual = snapshot["target_groups"]
+			outcome, reason = evaluate_target_groups(beneficiary_type, name, actual, (required_group,), cutoff)
+			details.append({
+				"rule_code": "PROGRAM_TARGET", "rule_name": "Nhóm đối tượng chương trình",
+				"actual_value": ", ".join(actual), "expected_value": required_group,
+				"evaluation": outcome, "reason": reason or "Có nhóm còn hiệu lực",
+			})
 	elif program.target_group in ("poor", "near_poor"):
 		expected = "Poor Household" if program.target_group == "poor" else "Near-poor Household"
 		result = evaluate(snapshot["classification"], "EQ", expected)
@@ -150,17 +173,22 @@ def evaluate_candidate(program, rules, beneficiary_type, name, cutoff):
 		checks = []
 		if rule.target_groups:
 			actual = snapshot["target_groups"]
-			verified_negative = not actual and all(
-				negative_target_group_verified(beneficiary_type, name, group, cutoff) for group in rule.target_groups
+			outcome, reason = evaluate_target_groups(
+				beneficiary_type, name, actual, rule.target_groups, cutoff,
+				required=bool(rule.is_required), missing_behavior=rule.missing_behavior,
 			)
-			outcome = "FAIL" if verified_negative else evaluate(actual, "IN", ",".join(rule.target_groups), rule.missing_behavior)
-			reason = "Đã xác minh không thuộc nhóm đối tượng tại ngày chốt" if verified_negative else None
 			checks.append(("NHOM", "Thuộc nhóm đối tượng", ", ".join(actual), ", ".join(rule.target_groups), outcome, reason))
 		if rule.age_operator and beneficiary_type == "Citizen":
 			age = snapshot["age"]
 			outcome = evaluate_age(age, rule.age_operator, rule.age_from, rule.age_to, rule.missing_behavior)
 			expected = {"GTE": f">= {rule.age_from}", "LTE": f"<= {rule.age_from}", "EQ": f"= {rule.age_from}", "BETWEEN": f"{rule.age_from} - {rule.age_to}"}[rule.age_operator]
 			checks.append(("TUOI", "Độ tuổi", "" if age is None else str(age), expected, outcome, None))
+		if rule.household_classification:
+			actual = snapshot["classification"]
+			accepted = HOUSEHOLD_CLASSIFICATION_OPTIONS[rule.household_classification]
+			outcome = evaluate(actual, "IN", ", ".join(accepted), rule.missing_behavior)
+			reason = "Chưa có kỳ phân loại hộ còn hiệu lực tại ngày chốt." if not actual else None
+			checks.append(("PHAN_LOAI_HO", "Phân loại hộ gia đình", actual or "", rule.household_classification, outcome, reason))
 		if rule.residential_groups:
 			actual = residential_actual(snapshot)
 			outcome = evaluate(actual, "IN", ",".join([*rule.residential_groups, *rule.residential_names]), rule.missing_behavior)
@@ -183,18 +211,18 @@ def evaluate_candidate(program, rules, beneficiary_type, name, cutoff):
 	return status, details, snapshot
 
 
-def iter_candidates(beneficiary_type):
+def iter_candidates(beneficiary_type, *, respect_permissions=False):
+	get_records = frappe.get_list if respect_permissions else frappe.get_all
 	start = 0
 	while True:
-		rows = frappe.get_all(beneficiary_type, filters={"is_archived": 0}, pluck="name", order_by="name asc", offset=start, limit=200)
+		rows = get_records(beneficiary_type, filters={"is_archived": 0}, pluck="name", order_by="name asc", offset=start, limit=200)
 		if not rows:
 			break
 		yield from rows
 		start += len(rows)
 
 
-@frappe.whitelist(methods=["POST"])
-def screen_program(program_name):
+def screening_context(program_name):
 	require_officer()
 	program = frappe.get_doc("Support Program", program_name)
 	program.check_permission("read")
@@ -213,6 +241,146 @@ def screen_program(program_name):
 	rules = load_rules(version.name)
 	if not any(rule.beneficiary_type == program.beneficiary_type for rule in rules):
 		frappe.throw("Phiên bản chưa có quy tắc xét hưởng cho đối tượng của chương trình.")
+	return program, cutoff, version, rules
+
+
+def required_evidence(program, rules):
+	required = [
+		rule for rule in rules if rule.beneficiary_type == program.beneficiary_type and rule.is_required
+	]
+	groups = [tuple(sorted(rule.target_groups)) for rule in required if rule.target_groups]
+	if program.beneficiary_type == "Citizen" and program.target_group_ref:
+		groups.insert(0, (program.target_group_ref,))
+	return {
+		"groups": tuple(dict.fromkeys(groups)),
+		"age": program.beneficiary_type == "Citizen" and any(rule.age_operator for rule in required),
+		"classification": (
+			program.beneficiary_type == "Household" and program.target_group in ("poor", "near_poor")
+		) or any(rule.household_classification for rule in required),
+		"residency": any(rule.residential_groups for rule in required),
+	}
+
+
+def open_cases_for_cutoff(evidence, cutoff, group_codes):
+	question_types = []
+	if group_codes:
+		question_types.append("TARGET_GROUP")
+	if evidence["classification"]:
+		question_types.append("CLASSIFICATION")
+	if evidence["residency"]:
+		question_types.append("RESIDENCY")
+	if not question_types:
+		return {}
+
+	cases = frappe.get_list(
+		"Verification Case",
+		filters={"status": ["in", OPEN_STATUSES], "question_type": ["in", question_types]},
+		fields=[
+			"name", "household", "citizen", "question_type", "target_group", "status",
+			"fact_date", "proposed_from", "proposed_to", "classification_snapshot",
+		],
+		order_by="requested_at asc, name asc", limit_page_length=0,
+	)
+	citizens = {case.citizen for case in cases if case.citizen and case.question_type != "TARGET_GROUP"}
+	households = dict(frappe.get_list(
+		"Citizen", filters={"name": ["in", sorted(citizens)]}, fields=["name", "household"],
+		as_list=True, limit_page_length=0,
+	)) if citizens else {}
+
+	by_subject = defaultdict(list)
+	for case in cases:
+		if case.question_type == "TARGET_GROUP":
+			if case.target_group not in group_codes:
+				continue
+			if case.proposed_from and case.proposed_to:
+				if not getdate(case.proposed_from) <= cutoff <= getdate(case.proposed_to):
+					continue
+			elif getdate(case.fact_date) != cutoff:
+				continue
+			subject = case.citizen or case.household
+		else:
+			if getdate(case.fact_date) > cutoff:
+				continue
+			subject = case.household or households.get(case.citizen)
+			if case.question_type == "CLASSIFICATION" and case.classification_snapshot:
+				try:
+					snapshot = frappe.parse_json(case.classification_snapshot)
+				except ValueError:
+					snapshot = None
+				if isinstance(snapshot, dict):
+					subject = snapshot.get("household") or subject
+		if subject:
+			group = case.target_group if case.question_type == "TARGET_GROUP" else None
+			by_subject[(case.question_type, subject, group)].append(case)
+	return by_subject
+
+
+@frappe.whitelist()
+def screening_preflight(program_name):
+	program, cutoff, _, rules = screening_context(program_name)
+	evidence = required_evidence(program, rules)
+	group_codes = {group for groups in evidence["groups"] for group in groups}
+	group_labels = dict(frappe.get_list(
+		"Target Group", filters={"name": ["in", sorted(group_codes)]}, fields=["name", "group_name"],
+		as_list=True, limit_page_length=0,
+	)) if group_codes else {}
+	open_cases = open_cases_for_cutoff(evidence, cutoff, group_codes)
+	beneficiary_type = program.beneficiary_type
+	warnings = []
+	for name in iter_candidates(beneficiary_type, respect_permissions=True):
+		snapshot = candidate_snapshot(beneficiary_type, name, cutoff)
+		household = snapshot["household"]
+		active = set(snapshot["target_groups"])
+		pending, missing = {}, []
+
+		def add_cases(cases, label):
+			for case in cases:
+				pending[case.name] = {
+					"name": case.name, "status": case.status, "fact_date": case.fact_date,
+					"condition": label,
+				}
+
+		for groups in evidence["groups"]:
+			if active.intersection(groups):
+				continue
+			cases = [
+				case for group in groups for case in open_cases.get(("TARGET_GROUP", name, group), [])
+				if (case.citizen if beneficiary_type == "Citizen" else case.household) == name
+			]
+			for case in cases:
+				add_cases([case], group_labels.get(case.target_group, case.target_group))
+			if not cases:
+				outcome, _ = evaluate_target_groups(beneficiary_type, name, active, groups, cutoff)
+				if outcome == "UNKNOWN":
+					missing.append("Nhóm đối tượng · " + " hoặc ".join(group_labels.get(group, group) for group in groups))
+
+		if evidence["age"] and snapshot["age"] is None:
+			missing.append("Ngày sinh để đối chiếu độ tuổi")
+
+		for required, question_type, label, has_data in (
+			(evidence["classification"], "CLASSIFICATION", "Kỳ phân loại hộ còn hiệu lực", snapshot["classification"]),
+			(evidence["residency"], "RESIDENCY", "Tổ dân phố", residential_actual(snapshot)),
+		):
+			if not required:
+				continue
+			cases = open_cases.get((question_type, household, None), [])
+			if cases:
+				add_cases(cases, label)
+			elif not has_data:
+				missing.append(label)
+
+		if pending or missing:
+			warnings.append({
+				"name": name, "label": snapshot["label"], "household": household,
+				"pending": list(pending.values()), "missing": list(dict.fromkeys(missing)),
+			})
+
+	return {"beneficiary_type": beneficiary_type, "cutoff_date": cutoff, "warnings": warnings}
+
+
+@frappe.whitelist(methods=["POST"])
+def screen_program(program_name):
+	program, cutoff, version, rules = screening_context(program_name)
 	frappe.db.sql("SELECT name FROM `tabSupport Program` WHERE name=%s FOR UPDATE", program.name)
 	run = frappe.get_doc({"doctype": "Eligibility Run", "support_program": program.name, "policy_version": version.name, "cutoff_date": cutoff, "status": "QUEUED", "started_by": frappe.session.user, "started_at": now_datetime(), "rule_snapshot": json.dumps([dict(rule) for rule in rules], default=str, ensure_ascii=False)})
 	with bulk_action("create"):
@@ -241,7 +409,23 @@ def screen_program(program_name):
 
 
 @frappe.whitelist()
-def get_run_results(run_name):
+def get_run_results(run_name, start=0, page_length=5000):
 	run = frappe.get_doc("Eligibility Run", run_name)
 	run.check_permission("read")
-	return frappe.get_list("Eligibility Result", filters={"eligibility_run": run_name}, fields=["name", "beneficiary_type", "household", "citizen", "result_status", "reason_summary"], order_by="result_status asc, name asc", limit=5000)
+	from social_welfare.bulk import active_batches_by_beneficiary, beneficiary_key, readable_batch_names
+
+	rows = frappe.get_list(
+		"Eligibility Result", filters={"eligibility_run": run_name},
+		fields=["name", "beneficiary_type", "household", "citizen", "result_status", "reason_summary"],
+		order_by="result_status asc, name asc", limit_start=max(0, cint(start)), limit=min(5000, max(1, cint(page_length))),
+	)
+	if not rows or not frappe.has_permission("Approval Batch", "read"):
+		return rows
+
+	matches = active_batches_by_beneficiary(run.support_program)
+	row_batches = [matches.get(beneficiary_key(row), []) for row in rows]
+	readable = readable_batch_names({batch["name"] for batches in row_batches for batch in batches})
+	for row, batches in zip(rows, row_batches):
+		row.already_in_batch = bool(batches)
+		row.approval_batches = [batch for batch in batches if batch["name"] in readable]
+	return rows

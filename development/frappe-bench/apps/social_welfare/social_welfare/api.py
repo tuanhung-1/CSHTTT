@@ -240,7 +240,10 @@ def policy_rules(policy_version):
 	frappe.get_doc("Policy Version", policy_version).check_permission("read")
 	rules = frappe.get_list(
 		"Policy Rule", filters={"policy_version": policy_version},
-		fields=["name", "rule_code", "rule_name", "beneficiary_type", "age_operator", "age_from", "age_to", "missing_behavior", "priority", "is_required", "message"],
+		fields=[
+			"name", "rule_code", "rule_name", "beneficiary_type", "age_operator", "age_from", "age_to",
+			"household_classification", "missing_behavior", "priority", "is_required", "message",
+		],
 		order_by="priority asc, name asc", limit_page_length=200,
 	)
 	names = [rule.name for rule in rules]

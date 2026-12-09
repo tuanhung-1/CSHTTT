@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 import frappe
-from frappe.utils import flt, now_datetime
+from frappe.utils import escape_html, flt, now_datetime
 
 from social_welfare.eligibility import bulk_action, require_officer
 from social_welfare.permissions import FINANCE, LEADER, is_admin
@@ -14,15 +14,57 @@ def require_role(role):
 		frappe.throw("Vai trò hiện tại không được thực hiện thao tác này.", frappe.PermissionError)
 
 
-def ensure_not_in_active_batch(result_name, current_batch=None):
-	rows = frappe.db.sql(
-		"SELECT b.name FROM `tabApproval Batch Item` i JOIN `tabApproval Batch` b ON b.name=i.parent "
-		"WHERE i.eligibility_result=%s AND i.selection_status='SELECTED' "
-		"AND b.status IN ('SUBMITTED','APPROVED') AND b.name!=%s LIMIT 1",
-		(result_name, current_batch or ""),
-	)
-	if rows:
-		frappe.throw("Đối tượng đã nằm trong một đợt đang trình hoặc đã duyệt từ lần rà soát này.")
+def beneficiary_key(row):
+	kind = row.get("beneficiary_type")
+	return kind, row.get("citizen") if kind == "Citizen" else row.get("household")
+
+
+def active_batches_by_beneficiary(program, current_batch=None, *, for_update=False):
+	# Locking reads see submissions made while this request waited for the program lock.
+	query = """
+		SELECT i.beneficiary_type, i.household, i.citizen, b.name, b.status
+		FROM `tabApproval Batch Item` i JOIN `tabApproval Batch` b ON b.name = i.parent
+		WHERE b.support_program = %s AND b.name != %s
+		  AND b.status IN ('SUBMITTED', 'APPROVED') AND i.selection_status = 'SELECTED'
+		ORDER BY b.creation, b.name
+	"""
+	if for_update:
+		query += " FOR UPDATE"
+	matches = defaultdict(list)
+	for row in frappe.db.sql(query, (program, current_batch or ""), as_dict=True):
+		matches[beneficiary_key(row)].append({"name": row.name, "status": row.status})
+	return matches
+
+
+def readable_batch_names(batches):
+	if not batches or not frappe.has_permission("Approval Batch", "read"):
+		return set()
+	return set(frappe.get_list("Approval Batch", filters={"name": ["in", sorted(batches)]}, pluck="name", limit_page_length=0))
+
+
+def lock_program(program):
+	frappe.db.get_value("Support Program", program, "name", for_update=True)
+
+
+def lock_batch_in_program(name):
+	# The program is immutable once the batch has been created.
+	program = frappe.db.get_value("Approval Batch", name, "support_program")
+	if program:
+		lock_program(program)
+	return frappe.get_doc("Approval Batch", name, for_update=True)
+
+
+def ensure_not_in_active_batch(program, selected, current_batch=None):
+	conflicts = active_batches_by_beneficiary(program, current_batch, for_update=True)
+	for row in selected:
+		key = beneficiary_key(row)
+		if matches := conflicts.get(key):
+			readable = readable_batch_names({match["name"] for match in matches})
+			batches = ", ".join(escape_html(match["name"]) for match in matches if match["name"] in readable)
+			subject = escape_html(key[1])
+			if batches:
+				frappe.throw(f"Đối tượng {subject} đã có trong đợt {batches} của chương trình này.")
+			frappe.throw(f"Đối tượng {subject} đã có trong một đợt đang trình hoặc đã duyệt của chương trình này.")
 
 
 @frappe.whitelist(methods=["POST"])
@@ -42,8 +84,9 @@ def create_batch(run_name, selected_results):
 		result.check_permission("read")
 		if result.eligibility_run != run.name or result.result_status != "ELIGIBLE":
 			frappe.throw("Chỉ chọn kết quả đủ điều kiện của đúng lần rà soát.")
-		ensure_not_in_active_batch(name)
 		items.append({"beneficiary_type": result.beneficiary_type, "household": result.household, "citizen": result.citizen, "eligibility_result": name, "proposed_amount": flt(program.support_amount) if program.support_type == "CASH" else 0, "selection_status": "SELECTED", "modified_by_user": frappe.session.user, "modified_at": now_datetime()})
+	lock_program(program.name)
+	ensure_not_in_active_batch(program.name, items)
 	batch = frappe.get_doc({"doctype": "Approval Batch", "support_program": program.name, "eligibility_run": run.name, "status": "DRAFT", "items": items})
 	with bulk_action("create"):
 		batch.insert(ignore_permissions=True)
@@ -53,15 +96,12 @@ def create_batch(run_name, selected_results):
 @frappe.whitelist(methods=["POST"])
 def submit_batch(name):
 	require_officer()
-	frappe.db.sql("SELECT name FROM `tabApproval Batch` WHERE name=%s FOR UPDATE", name)
-	batch = frappe.get_doc("Approval Batch", name)
+	batch = lock_batch_in_program(name)
 	batch.check_permission("read")
 	if batch.status != "DRAFT" or not batch.total_beneficiaries:
 		frappe.throw("Đợt trình phải ở trạng thái bản nháp và có ít nhất một đối tượng được chọn.")
-	for item in batch.items:
-		if item.selection_status == "SELECTED":
-			frappe.db.sql("SELECT name FROM `tabEligibility Result` WHERE name=%s FOR UPDATE", item.eligibility_result)
-			ensure_not_in_active_batch(item.eligibility_result, batch.name)
+	selected = [item for item in batch.items if item.selection_status == "SELECTED"]
+	ensure_not_in_active_batch(batch.support_program, selected, batch.name)
 	batch.status, batch.submitted_by, batch.submitted_at = "SUBMITTED", frappe.session.user, now_datetime()
 	with bulk_action(batch.name):
 		batch.save(ignore_permissions=True)
@@ -73,22 +113,22 @@ def decide_batch(name, decision, note):
 	require_role(LEADER)
 	if decision not in {"APPROVED", "REJECTED", "RETURNED"} or not (note or "").strip():
 		frappe.throw("Chọn quyết định và nhập ý kiến của lãnh đạo.")
-	frappe.db.sql("SELECT name FROM `tabApproval Batch` WHERE name=%s FOR UPDATE", name)
-	batch = frappe.get_doc("Approval Batch", name)
+	batch = lock_batch_in_program(name)
 	batch.check_permission("read")
 	if batch.status != "SUBMITTED":
 		frappe.throw("Chỉ quyết định đợt đã trình.")
 	if not is_admin() and batch.submitted_by == frappe.session.user:
 		frappe.throw("Người trình không được tự quyết định đợt mình đã trình.", frappe.PermissionError)
+	selected = [item for item in batch.items if item.selection_status == "SELECTED"]
+	if decision == "APPROVED":
+		ensure_not_in_active_batch(batch.support_program, selected, batch.name)
 	batch.status, batch.decision_note = decision, note.strip()
 	batch.decided_by, batch.decided_at = frappe.session.user, now_datetime()
 	with bulk_action(batch.name):
 		batch.save(ignore_permissions=True)
 	if decision == "APPROVED":
 		program = frappe.get_doc("Support Program", batch.support_program)
-		for item in batch.items:
-			if item.selection_status != "SELECTED":
-				continue
+		for item in selected:
 			if frappe.db.exists("Disbursement", {"approval_batch": batch.name, "eligibility_result": item.eligibility_result}):
 				frappe.throw("Đợt này đã có khoản chi cho đối tượng.")
 			disbursement = frappe.get_doc({"doctype": "Disbursement", "approval_batch": batch.name, "eligibility_result": item.eligibility_result, "beneficiary_type": item.beneficiary_type, "household": item.household, "citizen": item.citizen, "support_type": program.support_type, "amount": item.proposed_amount if program.support_type == "CASH" else 0, "item_description": item.item_description if program.support_type == "IN_KIND" else None, "quantity": item.quantity if program.support_type == "IN_KIND" else None, "status": "PENDING"})
@@ -100,8 +140,7 @@ def decide_batch(name, decision, note):
 @frappe.whitelist(methods=["POST"])
 def reset_batch(name):
 	require_officer()
-	frappe.db.sql("SELECT name FROM `tabApproval Batch` WHERE name=%s FOR UPDATE", name)
-	batch = frappe.get_doc("Approval Batch", name)
+	batch = lock_batch_in_program(name)
 	batch.check_permission("read")
 	if batch.status != "RETURNED":
 		frappe.throw("Chỉ đợt bị trả lại mới được đưa về bản nháp.")

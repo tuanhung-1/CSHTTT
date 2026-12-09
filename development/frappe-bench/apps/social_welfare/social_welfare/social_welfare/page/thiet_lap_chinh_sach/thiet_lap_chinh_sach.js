@@ -57,6 +57,7 @@ frappe.pages["thiet-lap-chinh-sach"].on_page_load = wrapper => {
         const lines = [];
         if (rule.target_group_labels?.length) lines.push(`Thuộc nhóm: ${rule.target_group_labels.join(", ")}`);
         if (rule.age_operator) lines.push(`Độ tuổi: ${wardUI.ruleAge(rule.age_operator, rule.age_from, rule.age_to)}`);
+        if (rule.household_classification) lines.push("Phân loại hộ gia đình · " + wardUI.label(rule.household_classification));
         if (rule.residential_group_labels?.length) lines.push(`Nơi lưu trú: ${rule.residential_group_labels.join(", ")}`);
         return `<article class="ward-rule-card">
             <div class="ward-rule-main">

@@ -11,7 +11,7 @@ import frappe
 
 from social_welfare import has_chat_permission
 from social_welfare.chat_intents import small_talk_intent
-from social_welfare.rag_helpers import GeminiClient, RAGError, extract_pages, split_text
+from social_welfare.rag_helpers import GeminiClient, RAGError, extract_pages, render_docx_preview, split_text
 
 
 def _model():
@@ -285,6 +285,28 @@ def source_preview(document):
 	pages = extract_pages(path, row.file_name)
 	content = "\n\n".join(text for _, text in pages)
 	return {"filename": row.file_name, "pdf": False, "content": content[:300000], "truncated": len(content) > 300000}
+
+
+@frappe.whitelist(methods=["GET"])
+def source_word_preview(document):
+	"""Send a formatted preview using the same access checks as its source."""
+	row, path = _source_path(document)
+	if Path(row.file_name).suffix.lower() != ".docx":
+		frappe.throw("Bản xem theo bố cục Word chỉ hỗ trợ tệp DOCX.")
+
+	try:
+		pdf = render_docx_preview(path)
+	except RAGError:
+		frappe.local.response.http_status_code = 422
+		return {"available": False}
+
+	frappe.local.response.update(
+		type="download",
+		filename="word-preview.pdf",
+		filecontent=pdf,
+		content_type="application/pdf",
+		display_content_as="inline",
+	)
 
 
 @frappe.whitelist()

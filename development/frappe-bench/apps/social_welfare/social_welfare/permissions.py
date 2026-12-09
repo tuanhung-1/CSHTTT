@@ -154,14 +154,16 @@ def boot_session(bootinfo):
 		bootinfo.home_page = "an-sinh-xa-hoi"
 	ward_sidebar = (bootinfo.get("module_sidebars") or {}).get("Social Welfare")
 	if not ward_sidebar:
+		ward_sidebar = (bootinfo.get("workspace_sidebar_item") or {}).get("social welfare")
+	if not ward_sidebar:
 		return
 	ward_sidebar["label"] = "An sinh xã hội phường"
 	if is_admin():
 		return
 	allowed_by_role = {
-		OFFICER: {"an-sinh-xa-hoi", "Household", "Citizen", "Residential Group", "phan-nhom-doi-tuong", "Household Classification", "Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "Support Application"},
+		OFFICER: {"an-sinh-xa-hoi", "Household", "Citizen", "Residential Group", "phan-nhom-doi-tuong", "Household Classification", "Support Program", "Eligibility Run", "ket-qua-ra-soat", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "Support Application"},
 		VERIFIER: {"an-sinh-xa-hoi", "Household", "Citizen", "phan-nhom-doi-tuong", "Household Classification", "hang-doi-xac-minh", "Verification Case", "Verification History", "Support Application"},
-		LEADER: {"an-sinh-xa-hoi", "Residential Group", "phan-nhom-doi-tuong", "Support Program", "Eligibility Run", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "bao-cao-tai-chinh", "Support Application"},
+		LEADER: {"an-sinh-xa-hoi", "Residential Group", "phan-nhom-doi-tuong", "Support Program", "Eligibility Run", "ket-qua-ra-soat", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "bao-cao-tai-chinh", "Support Application"},
 		FINANCE: {"an-sinh-xa-hoi", "Disbursement", "bao-cao-tai-chinh", "Support Application"},
 	}
 	allowed = set().union(*(links for role, links in allowed_by_role.items() if role in roles))

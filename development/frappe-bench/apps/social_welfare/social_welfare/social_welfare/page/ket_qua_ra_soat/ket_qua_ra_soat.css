@@ -1,0 +1,102 @@
+.ward-run-index {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 0 88px;
+}
+
+.ward-run-index [type="search"] {
+    width: min(100%, 320px);
+}
+
+.ward-run-index-list {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.ward-run-group {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+}
+
+.ward-run-group > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.ward-run-group > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ward-run-group > summary::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+
+.ward-run-group[open] > summary::before {
+    transform: rotate(45deg);
+}
+
+.ward-run-group > summary:hover,
+.ward-run-group[open] > summary {
+    background: var(--subtle-accent, var(--control-bg));
+    border-radius: 11px;
+}
+
+.ward-run-group > summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.ward-run-group-heading,
+.ward-run-group-heading > small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.ward-run-group-heading > small,
+.ward-run-group-totals {
+    color: var(--text-muted);
+}
+
+.ward-run-group-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: var(--text-sm);
+}
+
+.ward-run-group-body {
+    padding: 16px 18px;
+    border-top: 1px solid var(--border-color);
+}
+
+.ward-run-group-body [hidden] {
+    display: none;
+}
+
+@media (max-width: 850px) {
+    .ward-run-group > summary {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .ward-run-group-totals {
+        grid-column: 2 / -1;
+        grid-row: 2;
+    }
+
+    .ward-run-group > summary > .ward-status {
+        grid-column: 3;
+        grid-row: 1;
+    }
+}

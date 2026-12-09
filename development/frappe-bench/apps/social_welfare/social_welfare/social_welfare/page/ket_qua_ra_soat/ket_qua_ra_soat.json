@@ -1,0 +1,13 @@
+{
+ "doctype": "Page",
+ "name": "ket-qua-ra-soat",
+ "page_name": "ket-qua-ra-soat",
+ "title": "Kết quả rà soát",
+ "module": "Social Welfare",
+ "standard": "Yes",
+ "roles": [
+  {"role": "Social Welfare Officer"},
+  {"role": "Social Welfare Manager"},
+  {"role": "Social Welfare Finance"}
+ ]
+}

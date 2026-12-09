@@ -4,6 +4,11 @@ from social_welfare.social_welfare.doctype.target_group.target_group import vali
 
 
 AGE_OPERATORS = {"GTE", "LTE", "EQ", "BETWEEN"}
+HOUSEHOLD_CLASSIFICATION_OPTIONS = {
+	"Poor Household": ("Poor Household",),
+	"Near-poor Household": ("Near-poor Household",),
+	"Poor or Near-poor Household": ("Poor Household", "Near-poor Household"),
+}
 
 
 def age_text(operator, age_from, age_to):
@@ -26,8 +31,10 @@ class PolicyRule(Document):
 		self.validate_target_groups()
 		self.validate_age()
 		self.validate_residential_groups()
-		if not (self.target_groups or self.age_operator or self.residential_groups):
-			frappe.throw("Chọn ít nhất một điều kiện: nhóm đối tượng, độ tuổi hoặc nơi lưu trú.")
+		if self.household_classification and self.household_classification not in HOUSEHOLD_CLASSIFICATION_OPTIONS:
+			frappe.throw("Chọn diện hộ được xét hợp lệ.")
+		if not (self.target_groups or self.age_operator or self.household_classification or self.residential_groups):
+			frappe.throw("Chọn ít nhất một điều kiện trong nhóm đối tượng, độ tuổi, phân loại hộ gia đình hoặc nơi lưu trú.")
 		if not self.rule_code:
 			self.rule_code = self.name
 		if frappe.db.exists("Policy Rule", {"policy_version": self.policy_version, "rule_code": self.rule_code, "name": ["!=", self.name]}):
