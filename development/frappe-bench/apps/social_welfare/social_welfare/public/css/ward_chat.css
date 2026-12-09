@@ -4,11 +4,14 @@
 
 /* Trợ lý an sinh (RAG) */
 .ward-chat-widget { position:fixed; right:24px; bottom:24px; z-index:1050; font-size:14px; }
+.ward-chat-launchers { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+.ward-rag-shortcut { min-height:40px; padding:8px 12px; border:1px solid var(--ward-chat-border); border-radius:24px; background:var(--card-bg); color:var(--text-color); font-weight:600; cursor:pointer; box-shadow:0 4px 14px #082e2a26; }
+.ward-rag-shortcut:hover { border-color:#126a64; }
 .ward-chat-launcher { display:flex; align-items:center; gap:10px; padding:12px 18px; color:#fff; background:#126a64; border:0; border-radius:30px; box-shadow:0 8px 28px #082e2a55; cursor:pointer; font-weight:650!important; }
 .ward-chat-launcher span:first-child { display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:#ffffff28; font-size:18px; }
 .ward-chat-launcher:hover { background:#0f5954; }
 .ward-chat-panel { width:min(390px,calc(100vw - 24px)); height:min(570px,calc(100dvh - 32px)); display:flex; flex-direction:column; overflow:hidden; border:1px solid #d2e1df; border-radius:20px; background:var(--card-bg); box-shadow:0 18px 60px #092e2a40; }
-.ward-chat-panel[hidden],.ward-chat-launcher[hidden] { display:none; }
+.ward-chat-panel[hidden],.ward-chat-launchers[hidden] { display:none; }
 .ward-chat-heading { display:flex; align-items:center; gap:11px; padding:16px; color:#fff; background:linear-gradient(110deg,#123b48,#126a64); }
 .ward-chat-avatar { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:13px; background:#ffffff22; font-weight:800; }
 .ward-chat-identity { flex:1; min-width:0; }
@@ -84,6 +87,7 @@
 .ward-rag-state-failed { background:#fde8e6; color:#ae3d34; }
 .ward-rag-error { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; margin:12px 0 0; color:#ae3d34; font-size:13px; line-height:1.5; white-space:pre-line; }
 .ward-rag-actions { justify-content:flex-end; margin-top:14px; }
+.ward-rag-unavailable { color:var(--text-muted); font-size:13px; }
 .ward-rag-delete { border-color:#ebbfba; color:#a83e36; }
 .ward-rag-delete:hover { border-color:#a83e36; color:#a83e36; }
 .ward-rag-delete:disabled { opacity:.45; cursor:not-allowed; }

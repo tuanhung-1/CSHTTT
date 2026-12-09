@@ -38,7 +38,7 @@ add_to_apps_screen = [
 app_include_css = [
 	"/assets/social_welfare/css/ward_session.css?v=20261206-target-group-name",
 	"/assets/social_welfare/css/ward_shell.css?v=20261202-home",
-	"/assets/social_welfare/css/ward_chat.css?v=20261208-rag-categories",
+	"/assets/social_welfare/css/ward_chat.css?v=20261209-rag-viewer",
 ]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
@@ -47,7 +47,7 @@ app_include_js = [
 	"/assets/social_welfare/js/ward_classification.js?v=20261205-classification-file",
 	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",
 	"/assets/social_welfare/js/ward_shell.js?v=20261205-policy-tree",
-	"/assets/social_welfare/js/ward_chat.js?v=20261208-rag-categories",
+	"/assets/social_welfare/js/ward_chat.js?v=20261209-rag-viewer",
 ]
 
 # include js, css files in header of web template

@@ -10,7 +10,7 @@ from pathlib import Path
 import frappe
 
 from social_welfare import has_chat_permission
-from social_welfare.chat_intents import answer_small_talk
+from social_welfare.chat_intents import small_talk_intent
 from social_welfare.rag_helpers import GeminiClient, RAGError, extract_pages, split_text
 
 
@@ -28,10 +28,46 @@ def _require_user():
 		frappe.throw("Bạn không có quyền sử dụng trợ lý tài liệu.", frappe.PermissionError)
 
 
-def _require_admin():
+def _can_manage_documents():
+	return has_chat_permission() and (
+		frappe.session.user == "Administrator" or "Social Welfare Manager" in frappe.get_roles()
+	)
+
+
+def _require_manager():
 	_require_user()
-	if frappe.session.user != "Administrator":
-		frappe.throw("Chỉ quản trị viên được nạp tài liệu chung.", frappe.PermissionError)
+	if not _can_manage_documents():
+		frappe.throw("Chỉ quản trị viên hoặc quản lý an sinh được quản lý tài liệu chung.", frappe.PermissionError)
+
+
+def _naturalize_data_answer(question, result):
+	"""Generate every ERP answer from checked facts, falling back only if generation fails."""
+	required = result.pop("_llm_literals", None)
+	count = result.pop("_llm_count", None)
+	model = _model()
+	if not model.configured:
+		return result
+	correction = ""
+	for _ in range(2):
+		try:
+			answer = model.chat_database(question, result["answer"], correction)
+		except RAGError:
+			return result
+		plain_answer = answer.replace("\\`", "`").replace("\\|", "|")
+		numbers = r"\d+(?:[.,]\d+)*"
+		source = result["answer"].casefold()
+		generated = plain_answer.casefold()
+		valid = (
+			(not required or all(literal in plain_answer for literal in required))
+			and (count is None or bool(re.search(rf"(?<!\d){count}(?!\d)", plain_answer)))
+			and set(re.findall(numbers, plain_answer)).issubset(set(re.findall(numbers, result["answer"])))
+			and ("không có quyền" not in source or any(word in generated for word in ("không có quyền", "không được phép", "chưa được phép", "không thể xem")))
+			and (not (source.startswith("không tìm thấy") or source.startswith("không có ")) or any(word in generated for word in ("không", "chưa")))
+		)
+		if valid:
+			return {**result, "answer": answer}
+		correction = "Câu trước đã bỏ sót hoặc thêm dữ kiện. Chỉ dùng đúng kết quả ERP; giữ nguyên mã, số lượng và các giá trị sau: " + ", ".join(required or [])[:1200]
+	return result
 
 
 RAG_CATEGORIES = {"subject", "individual", "household"}
@@ -102,7 +138,7 @@ def status():
 		"SELECT name, file_name, status, error FROM sw_rag_document ORDER BY created_at DESC",
 		as_dict=True,
 	)
-	return {"configured": bool(_model().configured), "documents": rows, "can_index": frappe.session.user == "Administrator"}
+	return {"configured": bool(_model().configured), "documents": rows, "can_index": _can_manage_documents()}
 
 
 @frappe.whitelist()
@@ -121,19 +157,23 @@ def document_status(document):
 
 @frappe.whitelist()
 def manage_documents():
-	"""List every indexed document for the administrator's RAG dashboard."""
-	_require_admin()
-	return frappe.db.sql(
+	"""List shared RAG documents for any signed-in user."""
+	_require_user()
+	rows = frappe.db.sql(
 		"""SELECT name, file_name, category, status, error, created_at
 		FROM sw_rag_document ORDER BY created_at DESC, name DESC""",
 		as_dict=True,
 	)
+	if not _can_manage_documents():
+		for row in rows:
+			row.error = ""
+	return rows
 
 
 @frappe.whitelist(methods=["POST"])
 def delete_document(document):
 	"""Remove a document and its vectors from the shared RAG index."""
-	_require_admin()
+	_require_manager()
 	rows = frappe.db.sql("SELECT status FROM sw_rag_document WHERE name=%s FOR UPDATE", document, as_dict=True)
 	if not rows:
 		frappe.throw("Không tìm thấy tài liệu RAG.")
@@ -146,7 +186,7 @@ def delete_document(document):
 
 @frappe.whitelist(methods=["POST"])
 def index_file(file_url, category=None):
-	_require_admin()
+	_require_manager()
 	model = _model()
 	if not model.configured:
 		frappe.throw("Chưa cấu hình gemini_api_key trong site_config.json.")
@@ -159,6 +199,8 @@ def index_file(file_url, category=None):
 		frappe.throw("Mục tài liệu RAG không hợp lệ.")
 	if not file_doc.is_private:
 		frappe.throw("Chỉ nạp tệp riêng tư để tài liệu không công khai ngoài chat.", frappe.PermissionError)
+	if frappe.session.user != "Administrator" and (file_doc.owner != frappe.session.user or file_doc.attached_to_doctype):
+		frappe.throw("Bạn chỉ được nạp tệp riêng tư do mình tải lên để quản lý RAG.", frappe.PermissionError)
 	path = Path(file_doc.get_full_path())
 	if path.suffix.lower() not in {".pdf", ".docx", ".txt", ".md"} or path.stat().st_size > 12 * 1024 * 1024:
 		frappe.throw("Chỉ hỗ trợ PDF, DOCX, TXT, Markdown tối đa 12 MB.")
@@ -219,7 +261,7 @@ def _source_path(document):
 		frappe.throw("Không tìm thấy tài liệu nguồn.")
 	row = row[0]
 	if row.status != "ready":
-		_require_admin()
+		_require_manager()
 	if row.file_url == "legacy:RAG":
 		if not re.fullmatch(r"[0-9a-f]{32}", row.name):
 			frappe.throw("Mã tài liệu nguồn không hợp lệ.")
@@ -269,6 +311,62 @@ def _attachment_context(attachment):
 	return file_doc.file_name, text[:60000], len(text) > 60000
 
 
+def _source_context(rows):
+	return "\n\n".join(
+		f"NGUỒN [{i}] — {row.file_name}" + (f", trang {row.page}" if row.page else "") + f"\n{row.content}"
+		for i, row in enumerate(rows, 1)
+	)
+
+
+def _cited_sources(answer, rows):
+	cited = {int(number) for number in re.findall(r"\[([0-9]{1,4})\]", answer)}
+	sources = []
+	seen_documents = set()
+	for i, row in enumerate(rows, 1):
+		if i in cited and row.document not in seen_documents:
+			seen_documents.add(row.document)
+			sources.append({"document": row.document, "filename": row.file_name, "page": row.page})
+	return sources
+
+
+def _compare_policy(question):
+	"""Route questions with an ERP subject code and a RAG policy code together."""
+	upper = question.upper()
+	subjects = set(re.findall(r"\b(?:CT-[0-9]+|HH-[0-9]{4}-[0-9]+)\b", upper))
+	policies = set(re.findall(r"\b(?:CN|HG)[0-9]+\b", upper))
+	if not subjects or not policies:
+		return None
+	if len(subjects) != 1 or len(policies) != 1:
+		return {"answer": "Bạn chọn một mã công dân hoặc hộ gia đình và một mã chính sách để đối chiếu nhé.", "sources": []}
+
+	from social_welfare.db_chat import policy_subject_facts
+
+	subject, policy = next(iter(subjects)), next(iter(policies))
+	facts = policy_subject_facts(subject)
+	if facts is None:
+		return {"answer": f"Không tìm thấy hồ sơ {subject} trong phạm vi bạn được xem để đối chiếu với {policy}.", "sources": []}
+
+	# An exact filename code can fetch indexed text even after a change of embedding model.
+	limit = 40
+	rows = frappe.db.sql("""SELECT d.name AS document, d.file_name, c.page, c.content
+		FROM sw_rag_document d JOIN sw_rag_chunk c ON c.document=d.name
+		WHERE d.status='ready' AND UPPER(d.file_name) REGEXP %s
+		ORDER BY d.file_name, d.name, CAST(SUBSTRING_INDEX(c.name, ':', -1) AS UNSIGNED), c.name
+		LIMIT %s""", (rf"^{policy}([^[:alnum:]]|$)", limit + 1), as_dict=True)
+	if not rows:
+		return {"answer": f"Chưa có tài liệu {policy} sẵn sàng trong kho RAG để đối chiếu với {subject}.", "sources": []}
+	model = _model()
+	if not model.configured:
+		return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}
+	context = _source_context(rows[:limit])
+	comparison = {"Mã chính sách": policy, "Dữ kiện ERP đọc được": facts, "Tài liệu bị giới hạn": len(rows) > limit}
+	answer = model.chat(question, context, [], comparison=comparison)
+	sources = _cited_sources(answer, rows[:limit])
+	if not sources:
+		return {"answer": f"Chưa có câu trả lời kèm trích dẫn kiểm chứng được từ {policy} để đối chiếu với {subject}.", "sources": []}
+	return {"answer": answer, "sources": sources}
+
+
 @frappe.whitelist(methods=["POST"])
 def ask(question, attachment=None):
 	_require_user()
@@ -283,20 +381,39 @@ def ask(question, attachment=None):
 		if truncated:
 			content += "\n\n[Chỉ có 60.000 ký tự đầu của tệp; nội dung phía sau chưa được cung cấp.]"
 		return {"answer": model.chat_attachment(question, filename, content), "sources": [], "attachment_truncated": truncated}
-	conversational_answer = answer_small_talk(question)
-	if conversational_answer is not None:
-		return {"answer": conversational_answer, "sources": []}
+	intent = small_talk_intent(question)
+	if intent is not None:
+		model = _model()
+		if not model.configured:
+			return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}
+		cache = frappe.cache()
+		key = f"social_welfare:small_talk:last:{intent}"
+		previous = cache.get_value(key, user=True) or ""
+		try:
+			answer = model.chat_small_talk(question, intent, previous)
+		except RAGError:
+			return {"answer": "Mình chưa thể trả lời lúc này. Bạn thử lại sau nhé.", "sources": []}
+		cache.set_value(key, answer, user=True, expires_in_sec=24 * 60 * 60)
+		return {"answer": answer, "sources": []}
+	comparison = _compare_policy(question)
+	if comparison is not None:
+		return comparison
 	from social_welfare.erp_chat import answer_erp_question
 
 	erp_answer = answer_erp_question(question)
 	if erp_answer is not None:
-		return erp_answer
+		return _naturalize_data_answer(question, erp_answer)
+	from social_welfare.db_chat import answer_database_question
+
+	database_answer = answer_database_question(question)
+	if database_answer is not None:
+		return _naturalize_data_answer(question, database_answer)
 	model = _model()
 	if not model.configured:
 		return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}
 	ready = frappe.db.sql("SELECT 1 FROM sw_rag_document WHERE status='ready' AND model=%s LIMIT 1", model.embedding_model)
 	if not ready:
-		return {"answer": "Chưa có tài liệu chính sách sẵn sàng để tra cứu.", "sources": []}
+		return {"answer": model.chat_without_sources(question, "chưa có tài liệu sẵn sàng"), "sources": []}
 	vector = json.dumps(model.embed([question], "RETRIEVAL_QUERY")[0])
 	rows = frappe.db.sql("""SELECT d.name AS document, d.file_name, c.page, c.content,
 		VEC_DISTANCE_COSINE(c.embedding, VEC_FromText(%s)) AS distance
@@ -304,21 +421,9 @@ def ask(question, attachment=None):
 		WHERE d.status='ready' AND d.model=%s
 		ORDER BY distance LIMIT 5""", (vector, model.embedding_model), as_dict=True)
 	if not rows:
-		return {"answer": "Chưa tìm thấy đoạn tài liệu phù hợp.", "sources": []}
-	context = "\n\n".join(
-		f"NGUỒN [{i}] — {row.file_name}" + (f", trang {row.page}" if row.page else "") + f"\n{row.content}"
-		for i, row in enumerate(rows, 1)
-	)
-	answer = model.chat(question, context, [])
-	cited = {int(number) for number in re.findall(r"\[(\d+)\]", answer)}
-	if not cited:
-		return {"answer": "Tôi chưa tìm thấy thông tin này trong tài liệu đã nạp.", "sources": []}
-	sources = []
-	seen_documents = set()
-	for i, row in enumerate(rows, 1):
-		if i in cited and row.document not in seen_documents:
-			seen_documents.add(row.document)
-			sources.append({"document": row.document, "filename": row.file_name, "page": row.page})
+		return {"answer": model.chat_without_sources(question, "không tìm thấy đoạn tài liệu"), "sources": []}
+	answer = model.chat(question, _source_context(rows), [])
+	sources = _cited_sources(answer, rows)
 	if not sources:
-		return {"answer": "Tôi chưa tìm thấy thông tin này trong tài liệu đã nạp.", "sources": []}
+		return {"answer": model.chat_without_sources(question, "không có tài liệu nguồn hợp lệ"), "sources": []}
 	return {"answer": answer, "sources": sources}

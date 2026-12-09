@@ -56,8 +56,14 @@ def _intent(question):
 	return None, None
 
 
-def _reply(answer):
-	return {"answer": answer, "sources": []}
+def _reply(answer, llm_literals=None, llm_count=None):
+	result = {"answer": answer, "sources": []}
+	required = [*(llm_literals or []), *re.findall(r"\bHH-\d{4}-\d+\b", answer)]
+	if required:
+		result["_llm_literals"] = list(dict.fromkeys(str(value) for value in required if value is not None and str(value)))
+		if llm_count is not None:
+			result["_llm_count"] = llm_count
+	return result
 
 
 def _income(value):
@@ -139,16 +145,19 @@ def _query_households(action, plain):
 	if action == "count" and not any((classification, group, income, members)) and classification_allowed:
 		return _count_households()
 	if action == "count":
-		return _reply(f"Có {len(selected)} hộ phù hợp trong phạm vi bạn được xem.")
+		return _reply(f"Có {len(selected)} hộ phù hợp trong phạm vi bạn được xem.", [f"{len(selected)} hộ phù hợp"], len(selected))
 	if action == "income_stats":
 		if not selected:
 			return _reply("Không có hộ phù hợp để tính thu nhập.")
 		if "cao nhat" in plain or "thap nhat" in plain:
 			row = (max if "cao nhat" in plain else min)(selected, key=lambda item: float(item.average_income or 0))
-			return _reply(f"Hộ có thu nhập bình quân {'cao nhất' if 'cao nhat' in plain else 'thấp nhất'}: "
-				f"{row.name}, chủ hộ {row.head_name}; {_income(row.average_income)}.")
+			label = "cao nhất" if "cao nhat" in plain else "thấp nhất"
+			return _reply(f"Hộ có thu nhập bình quân {label}: "
+				f"{row.name}, chủ hộ {row.head_name}; {_income(row.average_income)}.",
+				[label, row.name, row.head_name or "", _income(row.average_income)])
 		mean = sum(float(row.average_income or 0) for row in selected) / len(selected)
-		return _reply(f"Thu nhập bình quân của {len(selected)} hộ bạn có quyền xem: {_income(mean)}.")
+		return _reply(f"Thu nhập bình quân của {len(selected)} hộ bạn có quyền xem: {_income(mean)}.",
+			[len(selected), _income(mean)], len(selected))
 	if not selected:
 		return _reply("Không có hộ phù hợp trong phạm vi bạn được xem.")
 	lines = [f"{index}. {row.head_name or 'Chưa ghi tên chủ hộ'} (mã {row.name}; "
@@ -157,7 +166,10 @@ def _query_households(action, plain):
 	intro = f"Có {len(selected)} hộ phù hợp trong phạm vi bạn được xem:"
 	if len(selected) > 50:
 		intro += " Hiển thị 50 hộ đầu tiên."
-	return _reply(intro + "\n" + "\n".join(lines))
+	literals = [str(len(selected))]
+	for row in selected[:50]:
+		literals.extend((row.name, row.head_name or "Chưa ghi tên chủ hộ", str(row.member_count or 0), _income(row.average_income)))
+	return _reply(intro + "\n" + "\n".join(lines), literals, len(selected))
 
 
 def _count_households():
@@ -173,11 +185,16 @@ def _count_households():
 			counts[current.classification] += 1
 		else:
 			unclassified += 1
+	as_of = nowdate()
 	return _reply(
-		f"Theo phân loại còn hiệu lực ngày {nowdate()}, trong {len(households)} hộ bạn có quyền xem: "
+		f"Theo phân loại còn hiệu lực ngày {as_of}, trong {len(households)} hộ bạn có quyền xem: "
 		f"{counts['Poor Household']} hộ nghèo, {counts['Near-poor Household']} hộ cận nghèo, "
 		f"{counts['Normal']} hộ không thuộc hai diện này. "
-		f"{unclassified} hộ chưa có phân loại còn hiệu lực."
+		f"{unclassified} hộ chưa có phân loại còn hiệu lực.",
+		[as_of, f"{len(households)} hộ", f"{counts['Poor Household']} hộ nghèo",
+			f"{counts['Near-poor Household']} hộ cận nghèo",
+			f"{counts['Normal']} hộ không thuộc hai diện này",
+			f"{unclassified} hộ chưa có phân loại còn hiệu lực"], len(households),
 	)
 
 
@@ -194,7 +211,8 @@ def _list_household_heads():
 	intro = f"Tên chủ hộ trong {len(rows)} hộ bạn có quyền xem:"
 	if len(rows) > 50:
 		intro = "Danh sách dài; đây là 50 hộ đầu tiên bạn có quyền xem:"
-	return _reply(intro + "\n" + "\n".join(lines))
+	literals = [value for row in rows[:50] for value in (row.name, row.head_name or "Chưa ghi tên chủ hộ")]
+	return _reply(intro + "\n" + "\n".join(lines), literals, min(len(rows), 50))
 
 
 def _lookup_code(code):
@@ -224,7 +242,12 @@ def _lookup_code(code):
 		parts.append(f"Địa chỉ: {row.address}")
 	if row.residential_group:
 		parts.append(f"Tổ dân phố: {row.residential_group}")
-	return _reply("\n".join(parts))
+	literals = [row.name, row.head_name or "chưa ghi nhận", classification, str(row.member_count or 0), _income(row.average_income)]
+	if row.address:
+		literals.append(row.address)
+	if row.residential_group:
+		literals.append(row.residential_group)
+	return _reply("\n".join(parts), literals)
 
 
 def _lookup_household(head_name):
@@ -250,7 +273,8 @@ def _lookup_household(head_name):
 		classification = "bạn không có quyền xem phân loại"
 	return _reply(
 		f"Hộ {row.name}, chủ hộ {row.head_name}: {classification}. "
-		f"Thu nhập bình quân đang ghi trong hồ sơ: {_income(row.average_income)}."
+		f"Thu nhập bình quân đang ghi trong hồ sơ: {_income(row.average_income)}.",
+		[row.name, row.head_name, classification, _income(row.average_income)],
 	)
 
 

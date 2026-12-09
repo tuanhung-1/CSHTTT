@@ -20,14 +20,17 @@
         }).join("");
     };
     function mountChat() {
-        const isAdmin = frappe.session.user === "Administrator";
+        const canManage = frappe.session.user === "Administrator" || (frappe.user_roles || []).includes("Social Welfare Manager");
         const chat = $('<div class="ward-chat-root"></div>').html(`
             <div class="ward-chat-widget">
-                <button type="button" class="ward-chat-launcher" aria-label="Mở trợ lý an sinh" aria-expanded="false" aria-controls="ward-chat-panel"><span aria-hidden="true">✦</span><span>Hỏi trợ lý</span></button>
+                <div class="ward-chat-launchers">
+                    <button type="button" class="ward-rag-trigger ward-rag-shortcut" aria-haspopup="dialog" aria-controls="ward-rag-dialog">Tài liệu RAG</button>
+                    <button type="button" class="ward-chat-launcher" aria-label="Mở trợ lý an sinh" aria-expanded="false" aria-controls="ward-chat-panel"><span aria-hidden="true">✦</span><span>Hỏi trợ lý</span></button>
+                </div>
                 <section class="ward-chat-panel" id="ward-chat-panel" aria-label="Trợ lý tài liệu an sinh" hidden>
                     <header class="ward-chat-heading"><span class="ward-chat-avatar" aria-hidden="true">AS</span>
                         <div class="ward-chat-identity"><h2>Trợ lý an sinh</h2><p><span class="ward-chat-dot"></span> Tài liệu và dữ liệu ERP theo quyền</p></div>
-                        ${isAdmin ? '<button type="button" class="ward-chat-manage" title="Quản lý tài liệu RAG" aria-label="Quản lý tài liệu RAG">Tài liệu</button>' : ""}
+                        <button type="button" class="ward-chat-manage ward-rag-trigger" aria-haspopup="dialog" aria-controls="ward-rag-dialog" aria-label="${canManage ? "Quản lý" : "Xem"} tài liệu RAG">Tài liệu</button>
                         <button type="button" class="ward-chat-close" aria-label="Thu gọn trợ lý">×</button>
                     </header>
                     <div class="ward-chat-messages" role="log" aria-live="polite">
@@ -40,18 +43,18 @@
                     <p class="ward-chat-status" aria-live="polite"></p>
                 </section>
             </div>
-            ${isAdmin ? `<div class="ward-rag-backdrop" hidden>
-                <section class="ward-rag-dialog" role="dialog" aria-modal="true" aria-label="Quản lý tài liệu RAG">
-                    <header class="ward-rag-heading"><div><h2>Quản lý tài liệu RAG</h2><p>Nạp, xem và xóa tài liệu trong kho tri thức của trợ lý.</p></div>
-                        <button type="button" class="ward-rag-close" aria-label="Đóng quản lý tài liệu">×</button></header>
+            <div class="ward-rag-backdrop" hidden>
+                <section class="ward-rag-dialog" id="ward-rag-dialog" role="dialog" aria-modal="true" aria-label="${canManage ? "Quản lý" : "Xem"} tài liệu RAG">
+                    <header class="ward-rag-heading"><div><h2>${canManage ? "Quản lý" : "Xem"} tài liệu RAG</h2><p>${canManage ? "Nạp, xem và xóa tài liệu trong kho tri thức của trợ lý." : "Xem các tài liệu trong kho tri thức của trợ lý."}</p></div>
+                        <button type="button" class="ward-rag-close" aria-label="Đóng bảng tài liệu">×</button></header>
                     <div class="ward-rag-toolbar"><div class="ward-rag-counts" aria-live="polite"></div>
                         <div class="ward-rag-tools"><input class="ward-rag-search" type="search" placeholder="Tìm tên tài liệu…" aria-label="Tìm tài liệu" />
-                            <select class="ward-rag-category" aria-label="Mục của tài liệu mới"><option value="auto">Tự nhận diện theo mã tệp</option><option value="subject">Đối tượng</option><option value="individual">Chính sách cá nhân</option><option value="household">Chính sách hộ gia đình</option></select>
-                            <button type="button" class="ward-rag-upload">＋ Nạp vào mục</button><button type="button" class="ward-rag-refresh">Làm mới</button></div>
+                            <select class="ward-rag-category" aria-label="Lọc tài liệu theo mục"><option value="auto">Tất cả tài liệu</option><option value="subject">Đối tượng</option><option value="individual">Chính sách cá nhân</option><option value="household">Chính sách hộ gia đình</option></select>
+                            ${canManage ? '<button type="button" class="ward-rag-upload">＋ Nạp tài liệu</button>' : ""}<button type="button" class="ward-rag-refresh">Làm mới</button></div>
                         <p class="ward-rag-upload-status" aria-live="polite"></p></div>
                     <div class="ward-rag-list" aria-live="polite"></div>
                 </section>
-            </div>` : ""}
+            </div>
             <div class="ward-preview-backdrop" hidden>
                 <section class="ward-preview-dialog" role="dialog" aria-modal="true" aria-label="Đọc tài liệu nguồn">
                     <header class="ward-preview-heading"><h2 class="ward-preview-title">Tài liệu nguồn</h2><button type="button" class="ward-preview-close" aria-label="Đóng tài liệu">×</button></header>
@@ -60,7 +63,7 @@
             </div>`).appendTo(document.body);
         bindChatPanel(chat);
         bindChatPreview(chat);
-        if (isAdmin) bindChatManager(chat);
+        bindChatDocuments(chat, canManage);
         const state = {attachment: null};
         bindChatAsk(chat, state);
         bindChatAttachment(chat, state);
@@ -69,9 +72,11 @@
     function bindChatPanel(chat) {
         const panel = chat.find(".ward-chat-panel");
         const launcher = chat.find(".ward-chat-launcher");
+        const launchers = chat.find(".ward-chat-launchers");
         const setChatOpen = open => {
             panel.prop("hidden", !open);
-            launcher.prop("hidden", open).attr("aria-expanded", String(open));
+            launchers.prop("hidden", open);
+            launcher.attr("aria-expanded", String(open));
             if (open) chat.find(".ward-chat-input").trigger("focus");
             else launcher.trigger("focus");
         };
@@ -113,35 +118,41 @@
         });
     }
 
-    function bindChatManager(chat) {
+    function bindChatDocuments(chat, canManage) {
         const backdrop = chat.find(".ward-rag-backdrop");
         const list = chat.find(".ward-rag-list");
         const search = chat.find(".ward-rag-search");
+        const categoryFilter = chat.find(".ward-rag-category");
         let documents = [];
         const statusLabel = {ready: "Sẵn sàng", pending: "Đang xử lý", failed: "Có lỗi"};
         const categories = [{value: "subject", label: "Đối tượng"}, {value: "individual", label: "Chính sách cá nhân"}, {value: "household", label: "Chính sách hộ gia đình"}];
-        const close = () => { backdrop.prop("hidden", true); chat.find(".ward-chat-manage").trigger("focus"); };
+        let opener;
+        const close = () => { backdrop.prop("hidden", true); opener?.focus(); };
 
         function render() {
+            const selectedCategory = categoryFilter.val();
+            const query = search.val().trim().toLocaleLowerCase("vi");
+            const categoryOf = row => categories.some(item => item.value === row.category) ? row.category : "subject";
+            const rows = documents.filter(row =>
+                (selectedCategory === "auto" || categoryOf(row) === selectedCategory)
+                && row.file_name.toLocaleLowerCase("vi").includes(query));
             const counts = chat.find(".ward-rag-counts").empty();
             const totals = {
-                ready: documents.filter(row => row.status === "ready").length,
-                pending: documents.filter(row => row.status === "pending").length,
-                failed: documents.filter(row => row.status === "failed").length,
+                ready: rows.filter(row => row.status === "ready").length,
+                pending: rows.filter(row => row.status === "pending").length,
+                failed: rows.filter(row => row.status === "failed").length,
             };
-            $(`<span class="ward-rag-count">Tổng ${documents.length}</span>`).appendTo(counts);
+            $(`<span class="ward-rag-count">Tổng ${rows.length}</span>`).appendTo(counts);
             Object.entries(totals).forEach(([status, count]) => {
                 if (count) $('<span class="ward-rag-count"></span>').text(`${statusLabel[status]} ${count}`).appendTo(counts);
             });
-            const query = search.val().trim().toLocaleLowerCase("vi");
-            const rows = documents.filter(row => row.file_name.toLocaleLowerCase("vi").includes(query));
             list.empty();
             if (!rows.length && query) {
                 $('<div class="ward-rag-empty"></div>').text("Không tìm thấy tài liệu phù hợp.").appendTo(list);
                 return;
             }
-            categories.forEach(category => {
-                const sectionRows = rows.filter(row => (categories.some(item => item.value === row.category) ? row.category : "subject") === category.value);
+            categories.filter(category => selectedCategory === "auto" || category.value === selectedCategory).forEach(category => {
+                const sectionRows = rows.filter(row => categoryOf(row) === category.value);
                 const section = $('<section class="ward-rag-section"></section>').appendTo(list);
                 $('<h3 class="ward-rag-section-title"></h3>').text(`${category.label} (${sectionRows.length})`).appendTo(section);
                 if (!sectionRows.length) {
@@ -158,15 +169,21 @@
                     if (row.created_at) $('<span></span>').text(String(row.created_at)).appendTo(meta);
                     if (row.error) $('<p class="ward-rag-error"></p>').text(row.error).appendTo(card);
                     const actions = $('<div class="ward-rag-actions"></div>').appendTo(card);
-                    $('<a class="ward-rag-action" target="_blank" rel="noopener noreferrer">Mở xem</a>')
-                        .attr("href", sourceUrl({document: row.name, filename: row.file_name}))
-                        .attr("title", "Mở tệp gốc; DOCX có thể được tải xuống để xem")
-                        .appendTo(actions);
-                    $('<button type="button" class="ward-rag-action ward-rag-delete">Xóa khỏi RAG</button>')
-                        .attr("data-document", row.name)
-                        .prop("disabled", row.status === "pending")
-                        .attr("title", row.status === "pending" ? "Chờ xử lý xong rồi xóa" : "Xóa tài liệu và chỉ mục tìm kiếm")
-                        .appendTo(actions);
+                    if (row.status === "ready" || canManage) {
+                        $('<a class="ward-rag-action" target="_blank" rel="noopener noreferrer">Mở xem</a>')
+                            .attr("href", sourceUrl({document: row.name, filename: row.file_name}))
+                            .attr("title", "Mở tệp gốc; DOCX có thể được tải xuống để xem")
+                            .appendTo(actions);
+                    } else {
+                        $('<span class="ward-rag-unavailable">Chưa sẵn sàng</span>').appendTo(actions);
+                    }
+                    if (canManage) {
+                        $('<button type="button" class="ward-rag-action ward-rag-delete">Xóa khỏi RAG</button>')
+                            .attr("data-document", row.name)
+                            .prop("disabled", row.status === "pending")
+                            .attr("title", row.status === "pending" ? "Chờ xử lý xong rồi xóa" : "Xóa tài liệu và chỉ mục tìm kiếm")
+                            .appendTo(actions);
+                    }
                 });
             });
         }
@@ -182,7 +199,8 @@
             }
         }
 
-        chat.find(".ward-chat-manage").on("click", () => {
+        chat.find(".ward-rag-trigger").on("click", event => {
+            opener = event.currentTarget;
             backdrop.prop("hidden", false);
             search.val("");
             chat.find(".ward-rag-close").trigger("focus");
@@ -192,10 +210,12 @@
         backdrop.on("click", event => { if (event.target === backdrop[0]) close(); });
         backdrop.on("keydown", event => { if (event.key === "Escape") close(); });
         search.on("input", render);
+        categoryFilter.on("change", render);
         chat.find(".ward-rag-refresh").on("click", refresh);
+        if (!canManage) return;
         chat.find(".ward-rag-upload").on("click", () => {
             const status = chat.find(".ward-rag-upload-status");
-            const category = chat.find(".ward-rag-category").val();
+            const category = categoryFilter.val();
             const categoryLabel = categories.find(item => item.value === category)?.label || "tự nhận diện theo mã tệp";
             const uploader = new frappe.ui.FileUploader({
                 dialog_title: `Nạp tài liệu: ${categoryLabel}`,
@@ -207,7 +227,9 @@
                 allow_google_drive: false,
                 allow_multiple: false,
                 restrictions: {allowed_file_types: [".pdf", ".docx", ".txt", ".md"], max_file_size: 12 * 1024 * 1024, max_number_of_files: 1},
-                upload_notes: `Tài liệu thuộc mục ${categoryLabel} và dùng chung cho mọi tài khoản đã đăng nhập.`,
+                upload_notes: category === "auto"
+                    ? "Hệ thống tự phân loại theo mã tệp. Tài liệu dùng chung cho mọi tài khoản đã đăng nhập."
+                    : `Tài liệu thuộc mục ${categoryLabel} và dùng chung cho mọi tài khoản đã đăng nhập.`,
                 on_success: async file => {
                     status.text(`Đang lập chỉ mục ${file.file_name || "tài liệu"}…`);
                     try {
