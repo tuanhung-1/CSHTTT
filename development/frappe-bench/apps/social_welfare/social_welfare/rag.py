@@ -10,8 +10,11 @@ from pathlib import Path
 import frappe
 
 from social_welfare import has_chat_permission
-from social_welfare.chat_intents import small_talk_intent
-from social_welfare.rag_helpers import GeminiClient, RAGError, extract_pages, render_docx_preview, split_text
+from social_welfare.chat_intents import fallback_small_talk, small_talk_intent
+from social_welfare.rag_helpers import (
+	GeminiClient, RAGError, extract_pages, render_docx_preview, split_text,
+	cited_sources as _cited_sources, source_context as _source_context,
+)
 
 
 def _model():
@@ -41,7 +44,9 @@ def _require_manager():
 
 
 def _naturalize_data_answer(question, result):
-	"""Generate every ERP answer from checked facts, falling back only if generation fails."""
+	"""Rephrase legacy facts while keeping validated ERP query renderings verbatim."""
+	if result.pop("_erp_verified", False):
+		return result
 	required = result.pop("_llm_literals", None)
 	count = result.pop("_llm_count", None)
 	model = _model()
@@ -333,68 +338,20 @@ def _attachment_context(attachment):
 	return file_doc.file_name, text[:60000], len(text) > 60000
 
 
-def _source_context(rows):
-	return "\n\n".join(
-		f"NGUỒN [{i}] — {row.file_name}" + (f", trang {row.page}" if row.page else "") + f"\n{row.content}"
-		for i, row in enumerate(rows, 1)
-	)
+def _compare_policy(question, conversation_id=None):
+	from social_welfare.policy_comparison import answer_comparison
 
-
-def _cited_sources(answer, rows):
-	cited = {int(number) for number in re.findall(r"\[([0-9]{1,4})\]", answer)}
-	sources = []
-	seen_documents = set()
-	for i, row in enumerate(rows, 1):
-		if i in cited and row.document not in seen_documents:
-			seen_documents.add(row.document)
-			sources.append({"document": row.document, "filename": row.file_name, "page": row.page})
-	return sources
-
-
-def _compare_policy(question):
-	"""Route questions with an ERP subject code and a RAG policy code together."""
-	upper = question.upper()
-	subjects = set(re.findall(r"\b(?:CT-[0-9]+|HH-[0-9]{4}-[0-9]+)\b", upper))
-	policies = set(re.findall(r"\b(?:CN|HG)[0-9]+\b", upper))
-	if not subjects or not policies:
-		return None
-	if len(subjects) != 1 or len(policies) != 1:
-		return {"answer": "Bạn chọn một mã công dân hoặc hộ gia đình và một mã chính sách để đối chiếu nhé.", "sources": []}
-
-	from social_welfare.db_chat import policy_subject_facts
-
-	subject, policy = next(iter(subjects)), next(iter(policies))
-	facts = policy_subject_facts(subject)
-	if facts is None:
-		return {"answer": f"Không tìm thấy hồ sơ {subject} trong phạm vi bạn được xem để đối chiếu với {policy}.", "sources": []}
-
-	# An exact filename code can fetch indexed text even after a change of embedding model.
-	limit = 40
-	rows = frappe.db.sql("""SELECT d.name AS document, d.file_name, c.page, c.content
-		FROM sw_rag_document d JOIN sw_rag_chunk c ON c.document=d.name
-		WHERE d.status='ready' AND UPPER(d.file_name) REGEXP %s
-		ORDER BY d.file_name, d.name, CAST(SUBSTRING_INDEX(c.name, ':', -1) AS UNSIGNED), c.name
-		LIMIT %s""", (rf"^{policy}([^[:alnum:]]|$)", limit + 1), as_dict=True)
-	if not rows:
-		return {"answer": f"Chưa có tài liệu {policy} sẵn sàng trong kho RAG để đối chiếu với {subject}.", "sources": []}
-	model = _model()
-	if not model.configured:
-		return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}
-	context = _source_context(rows[:limit])
-	comparison = {"Mã chính sách": policy, "Dữ kiện ERP đọc được": facts, "Tài liệu bị giới hạn": len(rows) > limit}
-	answer = model.chat(question, context, [], comparison=comparison)
-	sources = _cited_sources(answer, rows[:limit])
-	if not sources:
-		return {"answer": f"Chưa có câu trả lời kèm trích dẫn kiểm chứng được từ {policy} để đối chiếu với {subject}.", "sources": []}
-	return {"answer": answer, "sources": sources}
+	return answer_comparison(question, model=_model(), conversation_id=conversation_id)
 
 
 @frappe.whitelist(methods=["POST"])
-def ask(question, attachment=None):
+def ask(question, attachment=None, conversation_id=None):
 	_require_user()
 	question = (question or "").strip()
 	if not question or len(question) > 2000:
 		frappe.throw("Câu hỏi cần có nội dung và không vượt quá 2.000 ký tự.")
+	if conversation_id is not None and (not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", conversation_id)):
+		frappe.throw("Mã cuộc trò chuyện không hợp lệ.")
 	if attachment:
 		filename, content, truncated = _attachment_context(attachment)
 		model = _model()
@@ -406,30 +363,31 @@ def ask(question, attachment=None):
 	intent = small_talk_intent(question)
 	if intent is not None:
 		model = _model()
-		if not model.configured:
-			return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}
 		cache = frappe.cache()
 		key = f"social_welfare:small_talk:last:{intent}"
-		previous = cache.get_value(key, user=True) or ""
+		stored = cache.get_value(key, user=True) or ""
 		try:
-			answer = model.chat_small_talk(question, intent, previous)
-		except RAGError:
-			return {"answer": "Mình chưa thể trả lời lúc này. Bạn thử lại sau nhé.", "sources": []}
-		cache.set_value(key, answer, user=True, expires_in_sec=24 * 60 * 60)
+			recent = json.loads(stored) if isinstance(stored, str) else stored
+		except (TypeError, ValueError):
+			recent = [stored]
+		recent = [reply for reply in recent if isinstance(reply, str)][-3:] if isinstance(recent, list) else []
+		if model.configured:
+			try:
+				answer = model.chat_small_talk(question, intent, recent)
+			except RAGError:
+				answer = fallback_small_talk(intent, recent)
+		else:
+			answer = fallback_small_talk(intent, recent)
+		cache.set_value(key, json.dumps([*recent, answer][-3:]), user=True, expires_in_sec=24 * 60 * 60)
 		return {"answer": answer, "sources": []}
-	comparison = _compare_policy(question)
+	comparison = _compare_policy(question, conversation_id=conversation_id)
 	if comparison is not None:
 		return comparison
-	from social_welfare.erp_chat import answer_erp_question
+	from social_welfare.erp_questions import answer_question
 
-	erp_answer = answer_erp_question(question)
+	erp_answer = answer_question(question, model=_model(), conversation_id=conversation_id)
 	if erp_answer is not None:
 		return _naturalize_data_answer(question, erp_answer)
-	from social_welfare.db_chat import answer_database_question
-
-	database_answer = answer_database_question(question)
-	if database_answer is not None:
-		return _naturalize_data_answer(question, database_answer)
 	model = _model()
 	if not model.configured:
 		return {"answer": "Trợ lý chưa được cấu hình API key trên máy chủ.", "sources": []}

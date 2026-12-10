@@ -163,7 +163,7 @@ def boot_session(bootinfo):
 	allowed_by_role = {
 		OFFICER: {"an-sinh-xa-hoi", "Household", "Citizen", "Residential Group", "phan-nhom-doi-tuong", "Household Classification", "Support Program", "Eligibility Run", "ket-qua-ra-soat", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "Support Application"},
 		VERIFIER: {"an-sinh-xa-hoi", "Household", "Citizen", "phan-nhom-doi-tuong", "Household Classification", "hang-doi-xac-minh", "Verification Case", "Verification History", "Support Application"},
-		LEADER: {"an-sinh-xa-hoi", "Residential Group", "phan-nhom-doi-tuong", "Support Program", "Eligibility Run", "ket-qua-ra-soat", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "bao-cao-tai-chinh", "Support Application"},
+		LEADER: {"an-sinh-xa-hoi", "Household", "Citizen", "Residential Group", "phan-nhom-doi-tuong", "Support Program", "Eligibility Run", "ket-qua-ra-soat", "Eligibility Result", "Verification Case", "Verification History", "Approval Batch", "Policy", "Policy Version", "Policy Rule", "Target Group", "thiet-lap-chinh-sach", "bao-cao-tai-chinh", "Support Application"},
 		FINANCE: {"an-sinh-xa-hoi", "Disbursement", "bao-cao-tai-chinh", "Support Application"},
 	}
 	allowed = set().union(*(links for role, links in allowed_by_role.items() if role in roles))
