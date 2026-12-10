@@ -3,6 +3,7 @@ function render_ward_batch_summary(frm) {
     const chosen = items.filter(item => item.selection_status === "SELECTED");
     const removed = items.filter(item => item.selection_status === "REMOVED");
     const amount = chosen.reduce((sum, item) => sum + Number(item.proposed_amount || 0), 0);
+    const program = frm.doc.support_program;
     const active = {DRAFT: 2, RETURNED: 2, SUBMITTED: 3, APPROVED: 4, REJECTED: 3}[frm.doc.status] ?? 2;
     const descriptions = {
         DRAFT: "Kiểm tra danh sách và kinh phí. Lưu thay đổi rồi trình lãnh đạo.",
@@ -16,7 +17,8 @@ function render_ward_batch_summary(frm) {
         statusValue: frm.doc.status || "DRAFT",
         description: descriptions[frm.doc.status] || "Kiểm tra thông tin của đợt trình.",
         meta: [
-            {label: "Chương trình", value: frm.doc.support_program || "Chưa chọn"},
+            {label: "Chương trình", value: program || "Chưa chọn",
+                href: program && frappe.model.can_read("Support Program") ? `/desk/support-program/${encodeURIComponent(program)}` : null},
             {label: "Lần rà soát", value: frm.doc.eligibility_run || "Chưa chọn"},
             ...(frm.doc.submitted_by ? [{label: "Cán bộ trình", value: frm.doc.submitted_by}] : []),
         ],
@@ -78,6 +80,7 @@ frappe.ui.form.on("Approval Batch", {
             title: frm.doc.status === "SUBMITTED" ? "Quyết định cho cả đợt" : "Xử lý đợt trình",
         });
     },
+    support_program(frm) { render_ward_batch_summary(frm); },
     items_add(frm) { render_ward_batch_summary(frm); },
     items_remove(frm) { render_ward_batch_summary(frm); },
 });

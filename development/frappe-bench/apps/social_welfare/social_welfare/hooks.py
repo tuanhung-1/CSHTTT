@@ -36,14 +36,14 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 app_include_css = [
-	"/assets/social_welfare/css/ward_session.css?v=20261206-target-group-name",
+	"/assets/social_welfare/css/ward_session.css?v=20261210-approval-program-link",
 	"/assets/social_welfare/css/ward_shell.css?v=20261202-home",
 	"/assets/social_welfare/css/ward_chat.css?v=20261209-rag-viewer",
 ]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
 	"/assets/social_welfare/js/ward_targets.js?v=20261210-shared-verification",
-	"/assets/social_welfare/js/ward_ui.js?v=20261209-household-classification-rule",
+	"/assets/social_welfare/js/ward_ui.js?v=20261210-approval-program-link",
 	"/assets/social_welfare/js/ward_classification.js?v=20261205-classification-file",
 	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",
 	"/assets/social_welfare/js/ward_shell.js?v=20261209-screening-groups",

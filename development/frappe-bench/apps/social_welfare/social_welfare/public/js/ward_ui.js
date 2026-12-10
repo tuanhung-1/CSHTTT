@@ -68,8 +68,11 @@
                 ${description ? `<p class="ward-journey-description">${escape(description)}</p>` : ""}</div>
                 ${statusValue ? status(statusValue) : ""}
             </div>
-            ${meta.length ? `<dl class="ward-journey-meta">${meta.map(item =>
-                `<div><dt>${escape(item.label)}</dt><dd>${escape(item.value === "" ? "—" : item.value ?? "—")}</dd></div>`).join("")}</dl>` : ""}
+            ${meta.length ? `<dl class="ward-journey-meta">${meta.map(item => {
+                const value = escape(item.value === "" ? "—" : item.value ?? "—");
+                const content = item.href ? `<a href="${escape(item.href)}">${value}</a>` : value;
+                return `<div><dt>${escape(item.label)}</dt><dd>${content}</dd></div>`;
+            }).join("")}</dl>` : ""}
             ${progress}
         </section>`;
     }
