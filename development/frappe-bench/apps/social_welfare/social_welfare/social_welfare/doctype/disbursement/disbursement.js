@@ -13,7 +13,9 @@ frappe.ui.form.on("Disbursement", {
                 {label: wardUI.label(frm.doc.beneficiary_type) || "Đối tượng nhận hỗ trợ", value: subject},
                 {label: "Hình thức hỗ trợ", value: wardUI.label(frm.doc.support_type) || "—"},
                 {label: frm.doc.support_type === "IN_KIND" ? "Số lượng và hiện vật" : "Số tiền", value: support || "—"},
-                {label: "Đợt phê duyệt", value: frm.doc.approval_batch},
+                {label: "Đợt phê duyệt", value: frm.doc.approval_batch,
+                    href: frm.doc.approval_batch && frappe.model.can_read("Approval Batch")
+                        ? `/desk/approval-batch/${encodeURIComponent(frm.doc.approval_batch)}` : null},
             ],
         });
         if (!frm.is_new() && frm.doc.status === "PENDING" && (frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Finance"))) {

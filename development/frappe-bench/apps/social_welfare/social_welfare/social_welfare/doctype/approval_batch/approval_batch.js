@@ -9,7 +9,7 @@ function render_ward_batch_summary(frm) {
         DRAFT: "Kiểm tra danh sách và kinh phí. Lưu thay đổi rồi trình lãnh đạo.",
         RETURNED: "Lãnh đạo yêu cầu bổ sung. Đọc ý kiến, đưa về nháp, sửa và trình lại.",
         SUBMITTED: "Danh sách đã khóa để lãnh đạo xem và quyết định cả đợt.",
-        APPROVED: "Đợt đã được phê duyệt. Các khoản chi đang chờ cán bộ tài chính xác nhận.",
+        APPROVED: "Đợt đã được phê duyệt. Cán bộ tài chính theo dõi chi trả của đợt.",
         REJECTED: "Đợt đã bị từ chối. Xem ý kiến quyết định bên dưới.",
     };
     frm.fields_dict.ward_flow_panel.$wrapper.html(wardUI.overview({
@@ -38,7 +38,7 @@ function render_ward_batch_summary(frm) {
 }
 
 frappe.ui.form.on("Approval Batch", {
-    refresh(frm) {
+    async refresh(frm) {
         frm.fields_dict.items?.grid.update_docfield_property("selection_status", "options", [
             {value: "SELECTED", label: "Được chọn"},
             {value: "REMOVED", label: "Đã loại khỏi đợt"},
@@ -50,6 +50,33 @@ frappe.ui.form.on("Approval Batch", {
         }
         const officer = frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Officer");
         const leader = frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Manager");
+        const finance = frappe.session.user !== "Administrator" && frappe.user_roles.includes("Social Welfare Finance");
+        if (frm.doc.status === "APPROVED" && finance) {
+            const batchName = frm.doc.name;
+            const count = await frappe.db.count("Disbursement", {filters: {approval_batch: batchName, status: "PENDING"}});
+            if (frm.doc.name !== batchName || frm.doc.status !== "APPROVED") return;
+            wardUI.mountActions(frm, [{
+                label: "Xác nhận đã chi hàng loạt", kind: "primary", disabled: !count,
+                onClick: () => frappe.prompt([
+                    {fieldname: "payment_note", fieldtype: "Small Text", label: "Ghi chú xác nhận chi", reqd: 1},
+                    {fieldname: "receipt_file", fieldtype: "Attach", label: "Tệp biên nhận chung"},
+                ], async ({payment_note, receipt_file}) => {
+                    const {message: confirmed} = await frappe.call({
+                        method: "social_welfare.bulk.confirm_batch_disbursements",
+                        args: {name: batchName, payment_note, receipt_file},
+                        freeze: true,
+                    });
+                    frappe.show_alert({
+                        message: confirmed ? `Đã xác nhận chi cho ${confirmed} khoản.` : "Đợt này không còn khoản chờ chi.",
+                        indicator: confirmed ? "green" : "blue",
+                    });
+                    frm.reload_doc();
+                }, "Xác nhận đã chi hàng loạt", "Xác nhận"),
+            }], count
+                ? `Có ${count} khoản chờ chi. Chỉ xác nhận sau khi đã chi cho toàn bộ các khoản đang chờ.`
+                : "Đợt này không còn khoản chờ chi.", {title: "Xác nhận chi trả"});
+            return;
+        }
         const actions = [];
         if (frm.doc.status === "DRAFT" && officer) actions.push({
             label: "Trình lãnh đạo", kind: "primary", onClick: async () => {

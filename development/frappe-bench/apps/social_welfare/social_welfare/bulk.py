@@ -150,13 +150,10 @@ def reset_batch(name):
 	return batch.name
 
 
-@frappe.whitelist(methods=["POST"])
-def confirm_disbursement(name, payment_note, receipt_file=None):
-	require_role(FINANCE)
+def _confirm_pending_disbursement(name, payment_note, receipt_file=None):
 	if not (payment_note or "").strip():
 		frappe.throw("Cần ghi chú khi xác nhận chi trả.")
-	frappe.db.sql("SELECT name FROM `tabDisbursement` WHERE name=%s FOR UPDATE", name)
-	doc = frappe.get_doc("Disbursement", name)
+	doc = frappe.get_doc("Disbursement", name, for_update=True)
 	doc.check_permission("read")
 	if doc.status != "PENDING":
 		frappe.throw("Chỉ khoản chi đang chờ mới được xác nhận.")
@@ -167,6 +164,34 @@ def confirm_disbursement(name, payment_note, receipt_file=None):
 	with bulk_action(doc.name):
 		doc.save(ignore_permissions=True)
 	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_disbursement(name, payment_note, receipt_file=None):
+	require_role(FINANCE)
+	return _confirm_pending_disbursement(name, payment_note, receipt_file)
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_batch_disbursements(name, payment_note, receipt_file=None):
+	if is_admin() or FINANCE not in frappe.get_roles():
+		frappe.throw("Chỉ cán bộ tài chính được xác nhận chi hàng loạt.", frappe.PermissionError)
+	batch = frappe.get_doc("Approval Batch", name)
+	batch.check_permission("read")
+	if batch.status != "APPROVED":
+		frappe.throw("Chỉ xác nhận chi cho đợt đã phê duyệt.")
+
+	# Lock the pending rows before making any changes, including during a concurrent single payment.
+	pending = frappe.db.sql(
+		"""SELECT name FROM `tabDisbursement`
+		WHERE approval_batch = %s AND status = 'PENDING'
+		ORDER BY name FOR UPDATE""",
+		batch.name,
+		pluck=True,
+	)
+	for payment in pending:
+		_confirm_pending_disbursement(payment, payment_note, receipt_file)
+	return len(pending)
 
 
 @frappe.whitelist()
