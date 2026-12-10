@@ -42,7 +42,7 @@ app_include_css = [
 ]
 app_include_js = [
 	"/assets/social_welfare/js/ward_session.js",
-	"/assets/social_welfare/js/ward_targets.js?v=20261206-target-group-name",
+	"/assets/social_welfare/js/ward_targets.js?v=20261210-shared-verification",
 	"/assets/social_welfare/js/ward_ui.js?v=20261209-household-classification-rule",
 	"/assets/social_welfare/js/ward_classification.js?v=20261205-classification-file",
 	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",

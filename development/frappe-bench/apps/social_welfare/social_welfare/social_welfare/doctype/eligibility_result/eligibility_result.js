@@ -28,32 +28,34 @@ frappe.ui.form.on("Eligibility Result", {
         frm.fields_dict.ward_result_details.$wrapper.find(".ward-back-run").on("click", () => frappe.set_route("Form", "Eligibility Run", frm.doc.eligibility_run));
         const officer = frappe.session.user === "Administrator" || frappe.user_roles.includes("Social Welfare Officer");
         wardUI.mountActions(frm, officer && result === "NEED_VERIFICATION" ? [{
-            label: "Gửi yêu cầu xác minh", kind: "primary", onClick: () => {
-                const dialog = new frappe.ui.Dialog({title: "Yêu cầu xác minh dữ liệu", fields: [
-                    {fieldname: "verification_scope_section", label: "Phạm vi xác minh", fieldtype: "Section Break"},
-                    {fieldname: "question_type", label: "Nội dung cần xác minh", fieldtype: "Select", reqd: 1,
-                        options: [{value: "TARGET_GROUP", label: "Nhóm đối tượng"}, {value: "RESIDENCY", label: "Địa bàn cư trú"},
-                            {value: "CLASSIFICATION", label: "Phân loại hộ"}, {value: "OTHER", label: "Thông tin khác"}]},
-                    {fieldname: "verification_group_column", fieldtype: "Column Break"},
-                    {fieldname: "target_group", label: "Nhóm đối tượng", fieldtype: "Link", options: "Target Group",
-                        only_select: 1, get_query: () => wardUI.targetGroupQuery(frm.doc.beneficiary_type),
-                        depends_on: "eval:doc.question_type === 'TARGET_GROUP'",
-                        mandatory_depends_on: "eval:doc.question_type === 'TARGET_GROUP'"},
-                    {fieldname: "verification_request_section", label: "Yêu cầu đối chiếu", fieldtype: "Section Break"},
-                    {fieldname: "request_note", label: "Vấn đề cần đối chiếu", fieldtype: "Small Text", reqd: 1},
-                ], primary_action_label: "Gửi vào hàng đợi", primary_action: async values => {
-                    if (values.question_type === "CLASSIFICATION") {
-                        dialog.hide();
-                        await wardClassification.show({eligibilityResult: frm.doc.name, requestNote: values.request_note});
-                        return;
-                    }
-                    const {message: name} = await frappe.call({method: "social_welfare.verification.create_verification_request",
-                        args: {eligibility_result: frm.doc.name, ...values}, freeze: true});
-                    dialog.hide();
-                    frappe.set_route("Form", "Verification Case", name);
-                }});
-                dialog.$wrapper.addClass("ward-grouped-dialog");
-                dialog.show();
+            label: "Gửi yêu cầu xác minh", kind: "primary", onClick: async () => {
+                const eligibilityResult = frm.doc.name;
+                const beneficiaryType = frm.doc.beneficiary_type;
+                const missingGroups = new Set(details
+                    .filter(row => row.evaluation === "UNKNOWN" && (
+                        row.rule_code?.endsWith(":NHOM")
+                        || (beneficiaryType === "Citizen" && row.rule_code === "PROGRAM_TARGET")
+                    ))
+                    .flatMap(row => (row.expected_value || "").split(",").map(group => group.trim()).filter(Boolean)));
+                const [group] = missingGroups;
+                const [{message: run}, target] = await Promise.all([
+                    frappe.db.get_value("Eligibility Run", frm.doc.eligibility_run, "cutoff_date"),
+                    missingGroups.size === 1
+                        ? frappe.db.get_value("Target Group", {name: group, is_active: 1, beneficiary_type: beneficiaryType}, "name")
+                        : Promise.resolve(null),
+                ]);
+                if (frm.doc.name !== eligibilityResult) return;
+                if (!run?.cutoff_date) {
+                    frappe.msgprint("Không tìm thấy ngày chốt xét hưởng của lần rà soát gốc.");
+                    return;
+                }
+                wardTargets.showVerificationRequest({
+                    beneficiaryType,
+                    beneficiary: subject,
+                    eligibilityResult,
+                    factDate: run.cutoff_date,
+                    suggestedGroup: target?.message?.name,
+                });
             },
         }] : [], "Yêu cầu được đưa vào hàng đợi chung để Người xác minh nhận. Bạn có thể rà soát lại sau khi có kết luận.");
         const $history = frm.fields_dict.ward_verification_history.$wrapper;
