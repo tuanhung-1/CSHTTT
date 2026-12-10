@@ -17,6 +17,24 @@ from social_welfare.verification import claim_verification, create_verification_
 PENDING_QUEUE = "Chờ đưa hồ sơ hỗ trợ đơn lẻ vào hàng đợi xác minh; Người xác minh chưa đọc được hồ sơ này."
 
 
+class TestWardSidebar(unittest.TestCase):
+	def test_leader_retains_resident_links_on_both_sidebar_surfaces(self):
+		import json
+		from pathlib import Path
+
+		from social_welfare.permissions import boot_session
+
+		path = Path(__file__).resolve().parents[1] / "workspace_sidebar/social_welfare.json"
+		for surface, key in (("module_sidebars", "Social Welfare"), ("workspace_sidebar_item", "social welfare")):
+			with self.subTest(surface=surface):
+				sidebar = json.loads(path.read_text())
+				boot = frappe._dict({surface: {key: sidebar}})
+				with patch("social_welfare.permissions.is_admin", return_value=False), patch("frappe.get_roles", return_value=[LEADER]):
+					boot_session(boot)
+				links = {item.get("link_to") for item in sidebar["items"]}
+				self.assertTrue({"Household", "Citizen", "Residential Group"}.issubset(links))
+
+
 class TestWardWorkflow(unittest.TestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")

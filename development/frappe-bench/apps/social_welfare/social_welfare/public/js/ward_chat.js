@@ -1,5 +1,19 @@
 (() => {
     const escape = value => frappe.utils.escape_html(String(value == null ? "" : value));
+    function conversationId() {
+        const key = `social_welfare:chat:${frappe.session.user}`;
+        const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+        try {
+            let id = sessionStorage.getItem(key);
+            if (!id || !/^[a-f0-9]{32}$/.test(id)) {
+                id = fresh();
+                sessionStorage.setItem(key, id);
+            }
+            return id;
+        } catch {
+            return fresh();
+        }
+    }
     const sourceUrl = source => {
         const url = `/api/method/social_welfare.rag.source_file?document=${encodeURIComponent(source.document)}`;
         return source.page && /^\d+$/.test(source.page) && source.filename.toLowerCase().endsWith(".pdf")
@@ -68,7 +82,10 @@
         bindChatPanel(chat);
         bindChatPreview(chat);
         bindChatDocuments(chat, canManage);
-        const state = {attachment: null};
+        const state = {
+            attachment: null,
+            conversationId: conversationId(),
+        };
         bindChatAsk(chat, state);
         bindChatAttachment(chat, state);
     }
@@ -325,7 +342,7 @@
             input.val("");
             chat.find(".ward-chat-status").text(attachment ? "Đang đọc tệp đính kèm và tạo câu trả lời…" : "Đang tìm tài liệu và tạo câu trả lời…");
             try {
-                const args = {question};
+                const args = {question, conversation_id: state.conversationId};
                 if (attachment) args.attachment = attachment.name;
                 const {message: result} = await frappe.call({method: "social_welfare.rag.ask", args, type: "POST"});
                 const reply = $('<div class="ward-chat-message ward-chat-answer"></div>');
@@ -341,6 +358,16 @@
                             .attr("data-filename", source.filename)
                             .text(source.filename.replaceAll("_", " "))
                             .appendTo(sources);
+                    });
+                }
+                if (result.erp_sources?.length) {
+                    const records = $('<small class="ward-chat-sources"></small>').appendTo(reply);
+                    $('<span class="ward-chat-sources-label">Căn cứ trong ERP:</span>').appendTo(records);
+                    result.erp_sources.forEach(record => {
+                        $('<a target="_blank" rel="noopener noreferrer"></a>')
+                            .attr("href", frappe.utils.get_form_link(record.doctype, record.name))
+                            .text(record.name)
+                            .appendTo(records);
                     });
                 }
                 if (result.attachment_truncated) $('<small class="ward-chat-truncated"></small>').text("Tệp dài; trợ lý đã đọc 60.000 ký tự đầu.").appendTo(reply);

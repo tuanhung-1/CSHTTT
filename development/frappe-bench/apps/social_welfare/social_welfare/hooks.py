@@ -47,7 +47,7 @@ app_include_js = [
 	"/assets/social_welfare/js/ward_classification.js?v=20261205-classification-file",
 	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",
 	"/assets/social_welfare/js/ward_shell.js?v=20261209-screening-groups",
-	"/assets/social_welfare/js/ward_chat.js?v=20261209-word-preview",
+	"/assets/social_welfare/js/ward_chat.js?v=20261210-policy-comparison",
 ]
 
 # include js, css files in header of web template
@@ -254,7 +254,11 @@ doctype_list_js = {
 
 # Request Events
 # ----------------
-before_request = ["social_welfare.migrations.localize_guest_auth"]
+before_request = [
+	"social_welfare.migrations.localize_guest_auth",
+	"social_welfare.erp_questions.refresh_chat_session",
+]
+on_logout = "social_welfare.erp_questions.clear_chat_session"
 # after_request = ["social_welfare.utils.after_request"]
 
 # Job Events
