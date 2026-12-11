@@ -141,6 +141,7 @@ lý, thủ tục và điều kiện trong tài liệu cần được định tuy
 | Vừa tra một hộ | Hộ này có những thành viên nào? |
 | Vừa tra một công dân | Người này thuộc nhóm nào? |
 | Vừa đếm phiên bản chính sách | Kể tên các phiên bản đó. |
+| Vừa tra chi tiết chính sách CN07 trong ERP | Nó áp dụng cho đối tượng nào? |
 | Vừa tra một hồ sơ xác minh | Ai đang phụ trách? |
 
 Ví dụ chuỗi hội thoại:
@@ -157,6 +158,7 @@ Yêu cầu kiểm thử:
 - Câu hỏi ERP độc lập thay truy vấn trước; chuyển sang hỏi tài liệu RAG xóa ngữ cảnh ERP.
 - Không tự chọn một bản ghi khi kết quả trước có nhiều bản ghi.
 - Mỗi lượt truy vấn lại dữ liệu và kiểm tra quyền hiện tại, không dùng câu trả lời cũ làm dữ liệu.
+- Với câu hỏi tiếp nối về CN07, đọc trường `policy_type` của chính sách vừa tra; không yêu cầu mã công dân hoặc hộ để đối chiếu.
 - Đăng xuất kết thúc ngữ cảnh của phiên đó.
 
 ### 13. Thứ tự ưu tiên kiểm thử

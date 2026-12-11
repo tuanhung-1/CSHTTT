@@ -340,7 +340,7 @@
             messages.find(".ward-chat-hint, .ward-chat-suggestions").remove();
             messages.append($('<div class="ward-chat-message ward-chat-user"></div>').text(question + (attachment ? `\n📎 ${attachment.filename}` : "")));
             input.val("");
-            chat.find(".ward-chat-status").text(attachment ? "Đang đọc tệp đính kèm và tạo câu trả lời…" : "Đang tìm tài liệu và tạo câu trả lời…");
+            chat.find(".ward-chat-status").text(attachment ? "Đang đọc tệp đính kèm và tạo câu trả lời…" : "Đang tìm dữ liệu và tạo câu trả lời…");
             try {
                 const args = {question, conversation_id: state.conversationId};
                 if (attachment) args.attachment = attachment.name;

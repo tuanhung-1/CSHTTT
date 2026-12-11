@@ -87,6 +87,11 @@ def recognize_comparison(question, context=None):
     bare_pair = bool(subjects and policies and not re.search(r'\b(?:dem|liet ke|bao nhieu|danh sach|trang thai|lich su)\b', text))
     continuation = bool(previous.subject and (subjects or policies) and re.search(r'\b(?:con|thi sao|dung|chon|phien ban)\b', text))
     continuation = continuation or bool(previous.subject and previous.policy_type == 'Document' and quoted)
+    # "Áp dụng cho đối tượng nào?" asks for a policy's audience, not whether a
+    # particular household or citizen satisfies that policy.
+    if (re.search(r'\bap dung cho\b', text) and re.search(r'\b(?:doi tuong nao|ai)\b', text)
+            and not subjects and not previous.subject):
+        return None
     if re.search(r'\b(?:bao nhieu|so tien|da chi tra|trang thai|lich su)\b', text) and not re.search(r'\b(?:doi chieu|so sanh|du dieu kien)\b', text):
         return None
     if not (intent or followup or bare_pair or continuation):

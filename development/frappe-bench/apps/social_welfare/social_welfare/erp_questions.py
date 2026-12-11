@@ -44,6 +44,7 @@ class Plan:
     limit: int = 20
     descending: bool = False
     order_by: str = ''
+    child_evaluation: str = ''
 
 
 def plain(text):
@@ -73,6 +74,7 @@ def fields_for(doctype):
 def codes_in(question):
     codes = re.findall(r'(?<![\w])([A-Za-z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)+)(?![\w])', question)
     codes += re.findall(r'(?i:\b(?:mã|ma|code|id))\s+([A-Za-z0-9][A-Za-z0-9_.-]*\d[A-Za-z0-9_.-]*|\d+)\b', question)
+    codes += [match.upper() for match in re.findall(r'(?<![\w-])H\d+(?![\w-])', question, re.IGNORECASE)]
     return list(dict.fromkeys(codes))
 
 
@@ -87,6 +89,10 @@ def mentioned_type(question, code):
 
 
 def code_type(code):
+    if re.fullmatch(r'H\d+', code, re.IGNORECASE):
+        return 'Household'
+    if re.fullmatch(r'CT-(?:CN|HG)\d+', code, re.IGNORECASE):
+        return 'Support Program'
     return PREFIXES.get(code.split('-')[0].upper())
 
 
@@ -138,12 +144,17 @@ def field_mentions(text, doctype):
 
 
 def query_followup(question, context):
-    """Change the action on the last query without losing its scope or choosing a row."""
+    """Use the last checked query for short follow-ups without guessing a row."""
     text = re.sub(r'[^\w\s]', ' ', plain(question))
     text = re.sub(r'\s+', ' ', text).strip()
     text = re.sub(r'^(?:vay|the|bay gio)\s+', '', text)
     text = re.sub(r'(?:\s+(?:nhe|nha|a|voi|di|duoc khong))+$', '', text)
-    subject = r'(?:chung|(?:cac |nhung )?(?:phien ban|ho so|ban ghi|ket qua)(?: do|nay)?|danh sach(?: do|nay)?)'
+    if (context.get('doctype') == 'Policy' and context.get('record')
+            and re.fullmatch(
+                r'(?:(?:no|chinh sach (?:nay|do)|ma (?:nay|do)) )?'
+                r'(?:ap dung cho|danh cho|ho tro cho) (?:loai )?(?:doi tuong nao|ai)', text)):
+        return Plan('Policy', action='detail', record=context['record'], fields=['policy_type'])
+    subject = r'(?:thong tin|chung|(?:cac |nhung )?(?:phien ban|ho so|ban ghi|ket qua)(?: do|nay)?|danh sach(?: do|nay)?)'
     listing = bool(re.fullmatch(
         rf'(?:liet ke|ke ten|hien thi)(?: (?:giup|cho|ho) (?:toi|minh))?(?: {subject})?'
         rf'|(?:cho (?:toi|minh) xem|xem)(?: {subject})', text))
@@ -167,6 +178,331 @@ def query_followup(question, context):
     return p
 
 
+def _operational_followup(question, context):
+    text = plain(question)
+    record, doctype = context.get('record'), context.get('doctype')
+    previous = context.get('query') or {}
+    if doctype == 'Eligibility Result' and re.search(r'\b(?:dot nay|dot do)\b', text):
+        references = [ref for ref in previous.get('references', []) if ref.get('doctype') == 'Eligibility Run']
+        if len(references) == 1:
+            doctype, record = 'Eligibility Run', references[0]['record']
+    if not record or codes_in(question):
+        return None
+    if doctype == 'Eligibility Run' and re.search(r'\b(?:dot nay|dot do)\b', text):
+        if re.search(r'\b(?:bao nhieu|may)\b', text) and 'du dieu kien' in text:
+            return Plan('Eligibility Result', action='count', filters=[['result_status', '=', 'ELIGIBLE']],
+                        references=[{'doctype': 'Eligibility Run', 'record': record}])
+        if 'ket qua' in text and 'can xac minh' in text:
+            return Plan('Eligibility Result', filters=[['result_status', '=', 'NEED_VERIFICATION']],
+                        references=[{'doctype': 'Eligibility Run', 'record': record}])
+    if doctype == 'Eligibility Result' and re.search(r'\b(?:dieu kien|du kien|vi sao|ly do)\b', text):
+        unknown = bool(re.search(r'\b(?:chua du|thieu|khong du) (?:du kien|du lieu|thong tin)\b', text))
+        return Plan('Eligibility Result', action='explain', record=record,
+                    child_evaluation='UNKNOWN' if unknown else '')
+    if doctype in ('Support Application', 'Verification Case') and re.search(r'\b(?:ho so nay|ho so do)\b', text):
+        fields = []
+        if doctype == 'Support Application':
+            fields = [name for phrase, name in (('tien de nghi', 'requested_amount'),
+                      ('tien duoc duyet', 'approved_amount')) if phrase in text]
+        else:
+            fields = [name for phrase, name in (('ket luan', 'conclusion'), ('can cu', 'basis'),
+                      ('giao cho ai', 'assigned_reviewer')) if phrase in text]
+        return Plan(doctype, action='detail', record=record, fields=fields)
+    if doctype == 'Approval Batch' and re.search(r'\b(?:dot nay|dot do)\b', text):
+        if 'danh sach' in text or 'liet ke' in text:
+            return Plan(doctype, action='children', record=record)
+        fields = ['total_beneficiaries', 'status'] if 'bao nhieu' in text else (
+            ['total_amount', 'status'] if 'kinh phi' in text or 'tong tien' in text else (
+            ['decided_by', 'decided_at', 'status'] if 'ai' in text else []))
+        return Plan(doctype, action='detail', record=record, fields=fields)
+    if doctype == 'Disbursement' and re.search(r'\b(?:khoan nay|khoan do)\b', text):
+        return Plan(doctype, action='detail', record=record, fields=['amount', 'paid_on', 'status'])
+    return None
+
+
+def _residential_list(question):
+    """Resolve a named neighborhood through the existing permission-aware link path."""
+    text = plain(question).rstrip('.?!')
+    match = re.fullmatch(
+        r'(?:liet ke|danh sach|hien thi)(?: thong tin)? (?:cua )?(?:(?:cac|nhung) )?'
+        r'(ho(?: gia dinh| cong dan)?|cong dan|nguoi dan|nhan khau) '
+        r'(?:(?:o|tai|thuoc|trong) )?(?:to dan )?pho (.{1,140})', text)
+    if not match:
+        return None
+    # Keep the original spelling for display and the exact title lookup.
+    title = ' '.join(question.strip().rstrip('.?!').split()[-len(match[2].split()):])
+    target = 'Household' if match[1].startswith('ho') else 'Citizen'
+    return Plan(target, references=[{'doctype': 'Residential Group', 'record': title, 'by_title': True}])
+
+
+CLASSIFICATION_HISTORY_FIELDS = ('household', 'period', 'classification', 'valid_from', 'valid_to', 'is_void', 'is_legacy')
+
+
+def _classification_history(question):
+    """A history request names the household, not a classification record."""
+    match = re.fullmatch(
+        r'(?:cho (?:toi|minh) |xem |liet ke )?lich su phan loai (?:cua )?ho(?: gia dinh)? '
+        r'(?:ma )?(hg?\d+|hh-[a-z0-9-]+)(?: (?:nay|do))?(?: (?:nhu )?the nao)?',
+        plain(question).strip(' -?!.,'))
+    if not match:
+        return None
+    code = match[1].upper()
+    short = re.fullmatch(r'HG?(\d+)', code)
+    if short:
+        canonical = 'H' + short[1].zfill(2)
+        if code != canonical and not _rows('Household', filters=[['name', '=', code]], fields=['name']):
+            code = canonical
+    return Plan('Household Classification', references=[{'doctype': 'Household', 'record': code}],
+        fields=list(CLASSIFICATION_HISTORY_FIELDS),
+        order_by='valid_from', descending=True)
+
+
+def is_program_beneficiary_question(question, context=None):
+    text = plain(question)
+    subject = re.search(r'\b(?:cong dan|nguoi dan|nhung ai|nhung nguoi)\b', text)
+    status = re.search(r'\b(?:duoc huong|da huong|du dieu kien|da nhan|da chi tra|can xac minh)\b', text)
+    program_context = (context or {}).get('doctype') == 'Support Program' and (context or {}).get('record')
+    return bool(subject
+            and status
+            and (program_context or re.search(r'\bCT-(?:CN|HG)\d+\b', question, re.IGNORECASE)
+                 or re.search(r'\b(?:chuong trinh|chinh sach) (?:nay|do)\b', text)))
+
+
+def _program_beneficiaries(question, context):
+    if not is_program_beneficiary_question(question, context):
+        return None
+    text = plain(question)
+    codes = re.findall(r'\bCT-[A-Z0-9]+(?:-[A-Z0-9]+)*\b', question.upper())
+    if len(set(codes)) > 1:
+        raise QueryError('Bạn cho mình mã của một chương trình cần tra cứu nhé.')
+    program = codes[0] if codes else (
+        context.get('record') if context.get('doctype') == 'Support Program' else None)
+    if not program:
+        raise QueryError('Bạn cho mình mã chương trình cần tra cứu, ví dụ CT-CN01 nhé.')
+    program = _resolve('Support Program', program)
+    paid = bool(re.search(r'\b(?:da nhan|da chi tra|da huong)\b', text))
+    if paid:
+        batches = _rows('Approval Batch', filters=[['support_program', '=', program]], fields=['name'])
+        records = _rows('Disbursement', filters=[['approval_batch', 'in', [r['name'] for r in batches]],
+            ['status', '=', 'PAID']], fields=['citizen']) if batches else []
+        label = 'đã được chi trả'
+    else:
+        runs = _rows('Eligibility Run', filters=[['support_program', '=', program]], fields=['name'])
+        status = ('NOT_ELIGIBLE' if re.search(r'\b(?:khong|chua) du dieu kien\b', text)
+                  else 'NEED_VERIFICATION' if 'can xac minh' in text else 'ELIGIBLE')
+        records = _rows('Eligibility Result', filters=[['eligibility_run', 'in', [r['name'] for r in runs]],
+            ['result_status', '=', status]], fields=['citizen']) if runs else []
+        label = {'ELIGIBLE': 'đủ điều kiện', 'NOT_ELIGIBLE': 'không đủ điều kiện',
+                 'NEED_VERIFICATION': 'cần xác minh'}[status] + ' theo kết quả các lần rà soát'
+    ids = sorted({row['citizen'] for row in records if row.get('citizen')})
+    fields = fields_for('Citizen')
+    selected = ['name'] + (['full_name'] if 'full_name' in fields else [])
+    citizens = _rows('Citizen', filters=[['name', 'in', ids]], fields=selected, order_by='name asc') if ids else []
+    if not citizens:
+        answer = f'Chưa tìm thấy công dân {label} cho chương trình {program} trong phạm vi bạn được xem.'
+    else:
+        lines = [f"{row.get('full_name') or row['name']} ({row['name']})" if row.get('full_name')
+                 else row['name'] for row in citizens[:MAX_DISPLAY]]
+        answer = f'Công dân {label} cho chương trình {program} trong phạm vi bạn được xem'
+        if len(citizens) > MAX_DISPLAY:
+            answer += f' gồm {len(citizens)} người, hiển thị {MAX_DISPLAY} người đầu tiên'
+        answer += '.\n' + '\n'.join('- ' + line for line in lines)
+    metadata = {'_erp_fallback': answer, '_llm_literals': [program, label],
+                '_erp_context': {'doctype': 'Support Program', 'record': program}}
+    if len(citizens) > 1:
+        metadata['_list_size'] = min(len(citizens), MAX_DISPLAY)
+        metadata['_llm_literals'].extend(row.get('full_name') or row['name'] for row in citizens[:MAX_DISPLAY])
+    return _reply(answer, **metadata)
+
+
+def is_policy_structure_question(question):
+    text = plain(question)
+    return bool(re.search(r'\b(?:erp|trong he thong|cau hinh)\b', text)
+                and 'phien ban' in text
+                and re.search(r'\b(?:quy tac|dieu kien)\b', text))
+
+
+def is_policy_rules_question(question, context=None):
+    text = plain(question)
+    if not re.search(r'\b(?:quy tac|dieu kien)\b', text):
+        return False
+    record = (context or {}).get('record')
+    context_type = (context or {}).get('doctype')
+    followup = re.search(r'\b(?:quy tac|chinh sach nay|chinh sach do|phien ban nay|phien ban do)\b', text)
+    return bool((record and context_type in ('Policy', 'Policy Version', 'Policy Rule')
+                 and followup and not codes_in(question))
+                or re.search(r'\b(?:PR|PV)-[A-Z0-9-]+\b', question, re.IGNORECASE)
+                or (re.search(r'\b(?:erp|trong he thong|cau hinh)\b', text)
+                    and re.search(r'(?<![\w-])(?:CN|HG)\d{1,4}(?![\w-])', question, re.IGNORECASE)))
+
+
+def _policy_rule_details(question, context):
+    from social_welfare.policy_comparison import _child_values
+
+    rule_codes = set(re.findall(r'\bPR-[A-Z0-9-]+\b', question, re.IGNORECASE))
+    version_codes = set(re.findall(r'\bPV-[A-Z0-9-]+\b', question, re.IGNORECASE))
+    policy_codes = set(re.findall(r'(?<![\w-])(?:CN|HG)\d{1,4}(?![\w-])', question, re.IGNORECASE))
+    if sum(map(len, (rule_codes, version_codes, policy_codes))) > 1:
+        raise QueryError('Bạn cho mình một mã chính sách, phiên bản hoặc quy tắc cần xem nhé.')
+    if rule_codes:
+        target_type, target = 'Policy Rule', next(iter(rule_codes)).upper()
+    elif version_codes:
+        target_type, target = 'Policy Version', next(iter(version_codes)).upper()
+    elif policy_codes:
+        target_type, target = 'Policy', next(iter(policy_codes)).upper()
+    else:
+        target_type, target = context.get('doctype'), context.get('record')
+    if target_type not in ('Policy', 'Policy Version', 'Policy Rule') or not target:
+        raise QueryError('Bạn cho mình mã chính sách, phiên bản hoặc quy tắc cần xem nhé.')
+    target = _resolve(target_type, target)
+    if target_type == 'Policy':
+        versions = _rows('Policy Version', filters=[['policy', '=', target]], fields=['name'])
+        version_ids = [row['name'] for row in versions]
+    elif target_type == 'Policy Version':
+        version_ids = [target]
+    else:
+        version_ids = []
+    allowed = fields_for('Policy Rule')
+    fields = [field for field in ENTITIES['Policy Rule'].fields
+              if field in allowed and field not in ('is_required', 'priority', 'message')]
+    filters = [['name', '=', target]] if target_type == 'Policy Rule' else [['policy_version', 'in', version_ids]]
+    rules = _rows('Policy Rule', filters=filters, fields=['name', *fields], order_by='name asc') if target_type == 'Policy Rule' or version_ids else []
+    if len(rules) > MAX_DISPLAY:
+        raise QueryError('Có quá nhiều quy tắc để trình bày đầy đủ. Bạn cho mình mã phiên bản cần xem nhé.')
+    if not rules:
+        answer = f'Chưa tìm thấy quy tắc cho {target} trong phạm vi bạn được xem.'
+        return _reply(answer, _erp_fallback=answer)
+
+    lines = []
+    for rule in rules:
+        lines.append(f"- Quy tắc {rule['name']} thuộc phiên bản {_display(rule.get('policy_version'))}.")
+        for field, label in (('rule_name', 'Tên điều kiện'), ('rule_code', 'Mã điều kiện'),
+                             ('beneficiary_type', 'Áp dụng cho')):
+            if field in allowed and rule.get(field):
+                lines.append(f"- {label}: {_display(rule[field])}.")
+        parent = frappe.get_doc('Policy Rule', rule['name'])
+        parent.check_permission('read')
+        for table, child_field, label, doctype, title in (
+            ('target_groups', 'target_group', 'Nhóm đối tượng', 'Target Group', 'group_name'),
+            ('residential_groups', 'residential_group', 'Nơi lưu trú', 'Residential Group', 'group_name'),
+        ):
+            values = _child_values(parent, table, child_field)
+            if values is None:
+                display = 'không có quyền xem'
+            elif not values:
+                display = 'không áp dụng điều kiện này'
+            elif frappe.has_permission(doctype, 'read') and title in fields_for(doctype):
+                linked = _rows(doctype, filters=[['name', 'in', values]], fields=['name', title])
+                names = {row['name']: row.get(title) for row in linked}
+                display = ', '.join(f'{names[value]} ({value})' if names.get(value) else value for value in values)
+            else:
+                display = ', '.join(values)
+            lines.append(f'- {label}: {display}.')
+        if 'household_classification' in allowed:
+            value = rule.get('household_classification')
+            lines.append(f"- Phân loại hộ: {_display(value) if value else 'không áp dụng điều kiện này'}.")
+        if rule.get('beneficiary_type') == 'Citizen' and 'age_operator' in allowed:
+            operator = rule.get('age_operator')
+            if not operator:
+                age = 'không áp dụng điều kiện tuổi'
+            elif operator == 'BETWEEN':
+                age = f"từ {_display(rule.get('age_from'))} đến {_display(rule.get('age_to'))} tuổi"
+            else:
+                relation = {'GTE': 'từ', 'LTE': 'không quá', 'EQ': 'bằng'}.get(operator, operator)
+                age = f"{relation} {_display(rule.get('age_from'))} tuổi"
+            lines.append(f'- Độ tuổi: {age}.')
+        if 'missing_behavior' in allowed and rule.get('missing_behavior'):
+            lines.append(f"- Khi thiếu dữ liệu: {_display(rule['missing_behavior'])}.")
+    answer = '\n'.join(lines)
+    return _reply(answer, _erp_fallback=answer, _list_size=len(lines),
+                  _llm_literals=[line[2:] for line in lines],
+                  _erp_context={'doctype': target_type, 'record': target})
+
+
+def _policy_structure(question, version_name=None):
+    codes = set(re.findall(r'(?<![\w-])(?:CN|HG)\d{1,4}(?![\w-])', question.upper()))
+    if len(codes) > 1:
+        raise QueryError('Bạn cho mình mã của một chính sách cần xem nhé.')
+    if codes:
+        policy_name = _resolve('Policy', codes.pop())
+    else:
+        candidates = _rows('Policy', fields=['name', 'policy_name'])
+        matches = [row for row in candidates if row.get('policy_name')
+                   and contains(plain(question), plain(row['policy_name']))]
+        if len(matches) != 1:
+            raise QueryError('Bạn cho mình mã chính sách ERP cần xem, ví dụ CN01 nhé.')
+        policy_name = matches[0]['name']
+
+    def read_fields(doctype):
+        allowed = fields_for(doctype)
+        return [name for name in ENTITIES[doctype].fields if name in allowed
+                and (doctype != 'Policy Rule' or name not in ('is_required', 'priority', 'message'))]
+
+    def describe(row, doctype, omitted=()):
+        allowed = fields_for(doctype)
+        values = []
+        for name in ENTITIES[doctype].fields:
+            if name in omitted or name not in allowed or row.get(name) in (None, ''):
+                continue
+            if name in ('age_from', 'age_to') and not row.get('age_operator'):
+                continue
+            value = row[name]
+            if name in ('is_active', 'is_required'):
+                value = 'Có' if value else 'Không'
+            values.append(f"{allowed[name].label or name}: {_display(value)}")
+        return '; '.join(values)
+
+    policies = _rows('Policy', filters=[['name', '=', policy_name]], fields=['name', *read_fields('Policy')])
+    versions = _rows('Policy Version', filters=[['policy', '=', policy_name]],
+                     fields=['name', *read_fields('Policy Version')], order_by='name asc')
+    if version_name:
+        versions = [version for version in versions if version['name'] == version_name]
+    lines = [f"- Chính sách {policy_name}: {describe(policies[0], 'Policy')}"]
+    if len(versions) > MAX_DISPLAY:
+        raise QueryError('Chính sách có quá nhiều phiên bản để trình bày đầy đủ. Bạn cho mình mã phiên bản cần xem nhé.')
+    if not versions:
+        lines.append('- Chưa có phiên bản chính sách trong phạm vi bạn được xem.')
+    from social_welfare.policy_comparison import _child_values
+    for version in versions:
+        lines.append(f"- Phiên bản {version['name']}: {describe(version, 'Policy Version', ('policy',))}")
+        rules = _rows('Policy Rule', filters=[['policy_version', '=', version['name']]],
+                      fields=['name', *read_fields('Policy Rule')], order_by='name asc')
+        if len(rules) > MAX_DISPLAY:
+            raise QueryError(f"Phiên bản {version['name']} có quá nhiều quy tắc để trình bày đầy đủ.")
+        if not rules:
+            lines.append(f"- Phiên bản {version['name']} chưa có quy tắc trong phạm vi bạn được xem.")
+        for rule in rules:
+            details = describe(rule, 'Policy Rule', ('policy_version',))
+            parent = frappe.get_doc('Policy Rule', rule['name'])
+            parent.check_permission('read')
+            for table, field, label, doctype, title in (
+                ('target_groups', 'target_group', 'Nhóm đối tượng', 'Target Group', 'group_name'),
+                ('residential_groups', 'residential_group', 'Tổ dân phố', 'Residential Group', 'group_name'),
+            ):
+                values = _child_values(parent, table, field)
+                if values is None:
+                    details += f'; {label}: không có quyền xem'
+                elif values:
+                    available = fields_for(doctype)
+                    if frappe.has_permission(doctype, 'read') and title in available:
+                        extra = [title]
+                        if doctype == 'Target Group':
+                            extra.extend(name for name in ('beneficiary_type', 'description') if name in available)
+                        linked = _rows(doctype, filters=[['name', 'in', values]], fields=['name', *extra])
+                        names = {}
+                        for item in linked:
+                            parts = [str(item[name]) for name in extra if item.get(name)]
+                            names[item['name']] = ', '.join(_display(part) for part in parts)
+                        values = [f"{value} ({names[value]})" if names.get(value) else value for value in values]
+                    details += f"; {label}: {', '.join(values)}"
+            lines.append(f"- Quy tắc {rule['name']} của {version['name']}: {details}")
+    answer = '\n'.join(lines)
+    return _reply(answer, _erp_fallback=answer, _list_size=len(lines),
+                  _llm_literals=[policy_name, *(v['name'] for v in versions),
+                                 *(line.split(':', 1)[0][2:] for line in lines[1:] if line.startswith('- Quy tắc '))],
+                  _erp_context={'doctype': 'Policy', 'record': policy_name})
+
+
 def recognize(question, context=None, today=None):
     """Deterministic Vietnamese baseline; semantic planning can refine this plan."""
     text = plain(question)
@@ -186,8 +522,12 @@ def recognize(question, context=None, today=None):
         'Policy Rule', 'Policy Version', 'Support Application', 'Support Program', 'Target Group',
         'Citizen', 'Household', 'Residential Group', 'Policy')
     doctype = next((dt for dt in priority if any(contains(text, a) for a in ENTITIES[dt].aliases)), None)
-    if any(contains(text, a) for a in ('ket qua ra soat', 'ket qua sang loc')):
+    if any(contains(text, a) for a in ('ket qua ra soat', 'ket qua sang loc', 'ket qua can xac minh')):
         doctype = 'Eligibility Result'
+    if len(codes) == 1 and code_type(codes[0]) in ('Verification Case', 'Eligibility Run', 'Approval Batch', 'Disbursement', 'Eligibility Result'):
+        if (not re.search(r'\b(?:ket qua|lich su|chi tra|ho so ho tro|du dieu kien|can xac minh)\b', text)
+                or code_type(codes[0]) in ('Verification Case', 'Eligibility Result')):
+            doctype = code_type(codes[0])
     if doctype == 'Citizen' and contains(text, 'ho') and not any(contains(text, a) for a in ('cong dan', 'nguoi dan', 'nhan khau')):
         doctype = 'Household'
     if 'phan loai' in text and any(code_type(c) == 'Household' for c in codes):
@@ -238,6 +578,25 @@ def recognize(question, context=None, today=None):
             if p.record:
                 p.references.append({'doctype': 'Household', 'record': p.record}); p.record = ''
     p.fields = field_mentions(text, doctype)
+    if doctype == 'Support Application':
+        if 'tien de nghi' in text:
+            p.fields.append('requested_amount')
+        if 'tien duoc duyet' in text or 'tien da duyet' in text:
+            p.fields.append('approved_amount')
+    if doctype == 'Verification Case':
+        if 'ket luan' in text:
+            p.fields.append('conclusion')
+        if 'can cu' in text:
+            p.fields.append('basis')
+    if doctype == 'Approval Batch':
+        if 'doi tuong' in text and ('de xuat' in text or 'bao nhieu' in text):
+            p.fields = ['total_beneficiaries', 'status']
+        if re.search(r'\b(?:ai|nguoi)\b', text) and re.search(r'\b(?:quyet dinh|phe duyet)\b', text):
+            p.fields = ['decided_by', 'decided_at', 'status']
+    p.fields = list(dict.fromkeys(p.fields))
+    if doctype == 'Eligibility Result' and p.fields == ['result_status'] and re.search(
+            r'\bket qua (?:ra soat|sang loc)\b', text) and not re.search(r'\btrang thai\b', text):
+        p.fields = []
     # Only aggregations request a metric; detail/list must not silently request denied fields.
     if p.record or p.references:
         p.action = 'detail' if p.record else 'list'
@@ -264,7 +623,7 @@ def recognize(question, context=None, today=None):
             p.group_by = 'residential_group_ref' if doctype == 'Household' else ''
     if doctype == 'Eligibility Result' and re.search(r'\b(?:vi sao|tai sao|ly do|chi tiet dieu kien)\b', text):
         p.action = 'explain'
-    if doctype == 'Approval Batch' and re.search(r'\b(?:danh sach doi tuong|gom nhung ai|chi tiet doi tuong)\b', text):
+    if doctype == 'Approval Batch' and re.search(r'\b(?:danh sach doi tuong|danh sach.*doi tuong|gom nhung ai|chi tiet doi tuong)\b', text):
         p.action = 'children'
     p.current = doctype in ('Household Classification', 'Target Group Assignment') and 'lich su' not in text
     if doctype == 'Support Program' and any(x in text for x in ('dang mo', 'dang dien ra', 'dang trien khai', 'con hieu luc')):
@@ -272,10 +631,12 @@ def recognize(question, context=None, today=None):
     if doctype in STATUSES:
         status_field, aliases = STATUSES[doctype]
         matched = [(phrase, value) for phrase, value in aliases.items() if contains(text, phrase)]
-        if matched:
+        if matched and not (p.record and re.search(r'\b(?:chua|khong)\s*[?.!]*$', text)):
             # Longest phrase prevents 'khong du dieu kien' matching ELIGIBLE.
             value = max(matched, key=lambda item: len(item[0]))[1]
             p.filters.append([status_field, '=', value])
+    if doctype == 'Disbursement' and 'hoan tat' in text and not p.record:
+        p.filters.append(['status', '=', 'PAID'])
     for phrase, value in CLASSIFICATIONS.items():
         if contains(text, phrase):
             if doctype == 'Household':
@@ -387,6 +748,8 @@ def validate_plan(data):
     if (not isinstance(p.fields, list) or len(p.fields) > 15 or any(not isinstance(f, str) for f in p.fields)
             or not all(isinstance(v, str) for v in (p.metric, p.group_by, p.order_by))):
         raise QueryError('Danh sách trường tra cứu không hợp lệ.')
+    if p.child_evaluation not in ('', 'UNKNOWN') or (p.child_evaluation and (p.doctype != 'Eligibility Result' or p.action != 'explain')):
+        raise QueryError('Điều kiện lọc chi tiết không hợp lệ.')
     allowed = fields_for(p.doctype)
     for name in [*p.fields, *([p.metric] if p.metric else []), *([p.group_by] if p.group_by else []), p.order_by or 'name']:
         if name not in allowed:
@@ -566,9 +929,29 @@ def _display(value):
     return translations.get(str(value), str(value)).replace('\n', ' ')[:600]
 
 
+def _household_summary(row):
+    """Format only household fields returned by the permission-checked query."""
+    identity = f"Hộ {row['name']}"
+    if row.get('member_count') is not None:
+        identity += f" có {row['member_count']} thành viên"
+    if row.get('head_name'):
+        identity += f", do {row['head_name']} làm chủ hộ"
+    sentences = [identity + '.']
+    if row.get('address'):
+        sentences.append(f"Địa chỉ của hộ là {row['address']}.")
+    group = row.get('residential_group') or row.get('residential_group_ref')
+    if group:
+        sentences.append(f"Hộ thuộc tổ dân phố {group}.")
+    if row.get('average_income') is not None:
+        income = Decimal(str(row['average_income']))
+        whole, _, fraction = format(income, ',f').partition('.')
+        amount = whole.replace(',', '.') + (',' + fraction.rstrip('0') if fraction.rstrip('0') else '')
+        sentences.append(f"Thu nhập bình quân là {amount} đồng/người/tháng.")
+    return ' '.join(' '.join(sentences).split())
+
+
 def _reply(answer, **metadata):
-    # The checked ERP rendering is already user-facing. Keep it verbatim rather than
-    # allowing a second model call to change qualifiers, statuses, or linked records.
+    # The chat layer uses these permission-filtered facts to compose its reply.
     return {'answer': answer, 'sources': [], '_erp_verified': True, **metadata}
 
 
@@ -610,8 +993,32 @@ def execute(plan):
     if len(rows) == 1:
         context['record'] = rows[0]['name']
     metadata = {'erp_query': {'doctype': p.doctype, 'action': p.action, 'count': len(rows)}, '_erp_context': context}
+    list_size = min(len(rows), p.limit) if p.action == 'list' else 0
+    if list_size > 1:
+        metadata['_list_size'] = list_size
     if not rows:
         return _reply(f'Không tìm thấy bản ghi phù hợp ({scope}). Điều này không khẳng định hồ sơ không tồn tại ngoài phạm vi bạn được xem.', **metadata)
+    if (p.doctype == 'Household Classification' and p.action == 'list'
+            and len(p.references) == 1 and p.references[0]['doctype'] == 'Household'
+            and set(p.fields) == set(CLASSIFICATION_HISTORY_FIELDS)):
+        parts = []
+        for row in rows[:p.limit]:
+            entry = (f"Kỳ {_display(row.get('period'))}, hộ {row['household']} "
+                     f"được xếp loại {_display(row.get('classification'))}")
+            if row.get('is_legacy'):
+                entry += ' (dữ liệu cũ, chưa rõ thời gian hiệu lực)'
+            else:
+                entry += f" (từ {_display(row.get('valid_from'))} đến {_display(row.get('valid_to'))})"
+            if row.get('is_void'):
+                entry += ' — đã hủy hiệu lực'
+            parts.append(entry + '.')
+        summary = '\n'.join('- ' + part for part in parts) if list_size > 1 else parts[0]
+        if len(rows) > p.limit:
+            summary = f'Đang hiển thị {p.limit} trong số {len(rows)} kỳ.\n' + summary
+        return _reply(summary, _erp_fallback=summary, **metadata)
+    if p.doctype == 'Household' and p.action == 'detail' and p.record and not p.fields and len(rows) == 1:
+        summary = _household_summary(rows[0])
+        return _reply(summary, _erp_fallback=summary, _llm_literals=[rows[0]['name']], **metadata)
     if p.action == 'count':
         return _reply(f'Có {len(rows)} bản ghi phù hợp ({scope}).', **metadata)
     if p.action in ('sum', 'avg', 'min', 'max'):
@@ -625,7 +1032,7 @@ def execute(plan):
         answer = f'{operation} {label}: {value:,.2f}; tính trên {len(values)} bản ghi có dữ liệu ({scope}).'
         if p.action in ('min', 'max'):
             answer += '\nMã bản ghi: ' + ', '.join(row['name'] for row in rows if row.get(p.metric) is not None and Decimal(str(row[p.metric])) == value)[:1000]
-        return _reply(answer, **metadata)
+        return _reply(answer, _erp_fallback=answer, **metadata)
     if p.action == 'group':
         counts = Counter(_display(row.get(p.group_by)) for row in rows)
         summary = '\n'.join(f'- {key}: {count}' for key, count in counts.most_common(MAX_DISPLAY))
@@ -635,15 +1042,49 @@ def execute(plan):
     lines = []
     if p.action in ('explain', 'children') and len(rows) != 1:
         raise QueryError('Bạn cung cấp mã một bản ghi cụ thể để xem chi tiết hoặc lý do nhé.')
+    if p.action == 'list':
+        metadata['_llm_literals'] = [str(row.get(spec.title) or row['name']) for row in rows[:p.limit]]
+        if p.doctype in ('Citizen', 'Household') and not p.fields:
+            summary = []
+            for row in rows[:p.limit]:
+                if p.doctype == 'Household':
+                    summary.append(_household_summary(row))
+                else:
+                    person = row['name']
+                    if row.get('full_name'):
+                        person = f"{row['full_name']} ({person})"
+                    if row.get('household'):
+                        person += f", thuộc hộ {row['household']}"
+                    summary.append(person + '.')
+            label = 'công dân' if p.doctype == 'Citizen' else 'hộ gia đình'
+            area = next((ref['record'] for ref in p.references if ref['doctype'] == 'Residential Group'), None)
+            location = f' ở tổ dân phố {area}' if area else ''
+            intro = f'Trong phạm vi bạn được xem có {len(rows)} {label}{location}.'
+            if len(rows) > p.limit:
+                intro += f' Dưới đây là {p.limit} trường hợp đầu tiên.'
+            metadata['_erp_fallback'] = (intro + '\n' + '\n'.join('- ' + item for item in summary)
+                                         if list_size > 1 else ' '.join([intro, *summary]))
+        if len(rows) > p.limit:
+            metadata['_llm_literals'].append(str(len(rows)))
     for row in rows[:p.limit]:
         parts = [f"{(allowed[name].label if allowed[name] else name) or name}: {_display(row.get(name))}" for name in selected if name != 'name']
         lines.append(f"- {row['name']}: " + '; '.join(parts))
+    if p.doctype == 'Policy Version' and len(rows) == 1 and p.action in ('list', 'detail') and len(selected) > 2:
+        row = rows[0]
+        details = [f"- {(allowed[name].label if allowed[name] else name) or name}: {_display(row.get(name))}"
+                   for name in selected if name != 'name']
+        answer = f"Phiên bản chính sách {row['name']} trong phạm vi bạn được xem.\n" + '\n'.join(details)
+        metadata['_erp_fallback'] = answer
+        metadata['_list_size'] = len(details)
+        metadata['_llm_literals'] = [row['name']]
+        return _reply(answer, **metadata)
     if p.action in ('explain', 'children'):
         table_field, child_type, child_fields = CHILDREN[p.doctype]
         parent = frappe.get_doc(p.doctype, rows[0]['name'])
         parent.check_permission('read')
-        permitted = set(parent.meta.get_permitted_fieldnames(user=frappe.session.user, permission_type='read'))
-        if table_field not in permitted:
+        table_meta = parent.meta.get_field(table_field)
+        permitted_levels = parent.meta.get_permlevel_access(user=frappe.session.user, permission_type='read')
+        if not table_meta or (table_meta.permlevel or 0) not in permitted_levels:
             raise QueryError('Bạn không có quyền đọc phần chi tiết của hồ sơ này.')
         child_meta = frappe.get_meta(child_type)
         child_permitted = set(child_meta.get_permitted_fieldnames(user=frappe.session.user, permission_type='read', parenttype=p.doctype))
@@ -651,15 +1092,35 @@ def execute(plan):
         details = parent.get(table_field) or []
         if not visible:
             raise QueryError('Bạn không có quyền xem các trường chi tiết này.')
+        if p.child_evaluation:
+            if 'evaluation' not in visible:
+                raise QueryError('Bạn không có quyền xem kết quả đánh giá điều kiện.')
+            details = [item for item in details if item.get('evaluation') == p.child_evaluation]
         for item in details[:MAX_DISPLAY]:
             lines.append('  ' + '; '.join(f'{child_meta.get_field(name).label or name}: {_display(item.get(name))}' for name in visible))
         if not details:
-            lines.append('Chưa có dữ liệu chi tiết được ghi nhận.')
+            lines.append('Không có điều kiện chưa đủ dữ kiện trong kết quả này.' if p.child_evaluation
+                         else 'Chưa có dữ liệu chi tiết được ghi nhận.')
         if len(details) > MAX_DISPLAY:
             lines.append(f'Chỉ hiển thị {MAX_DISPLAY} dòng chi tiết đầu tiên.')
+        if p.doctype == 'Approval Batch':
+            lines.insert(0, 'Số đối tượng và kinh phí là giá trị đề xuất của các đối tượng được chọn. Trạng thái đợt cho biết việc phê duyệt.')
+        fallback = '\n'.join(lines)
+        metadata['_erp_fallback'] = fallback
+    elif p.action == 'detail':
+        metadata['_erp_fallback'] = '\n'.join(lines)
+        if p.doctype == 'Approval Batch' and 'total_beneficiaries' in selected:
+            note = 'Số đối tượng được chọn là số đề xuất; trạng thái đợt cho biết việc phê duyệt.'
+            lines.append(note)
+            metadata['_erp_fallback'] += '\n' + note
     intro = f'Tìm thấy {len(rows)} bản ghi ({scope}).'
     if len(rows) > p.limit:
         intro += f' Hiển thị {p.limit} bản ghi đầu tiên.'
+    if p.action == 'list' and '_erp_fallback' not in metadata:
+        heading = f'{scope.capitalize()}.'
+        if len(rows) > p.limit:
+            heading += f' Hiển thị {p.limit} trong số {len(rows)} kết quả.'
+        metadata['_erp_fallback'] = '\n'.join([heading, *lines])
     return _reply(intro + '\n' + '\n'.join(lines), **metadata)
 
 
@@ -721,22 +1182,63 @@ def _remember_context(cache, key, context):
     cache.set_value(index, keys, user=True, expires_in_sec=ttl)
 
 
-def answer_question(question, model=None, conversation_id=None):
+def answer_question(question, model=None, conversation_id=None, turns=()):
     """Return None only for non-ERP questions, leaving them to the document RAG."""
     cache = frappe.cache()
     key = _context_key(conversation_id) if conversation_id else None
     context = cache.get_value(key, user=True) if key else None
     context = context if isinstance(context, dict) else {}
     try:
+        if is_policy_structure_question(question):
+            result = _policy_structure(question)
+            next_context = result.pop('_erp_context')
+            if key:
+                _remember_context(cache, key, next_context)
+            return result
+        beneficiaries = _program_beneficiaries(question, context)
+        if beneficiaries is not None:
+            next_context = beneficiaries.pop('_erp_context')
+            if key:
+                _remember_context(cache, key, next_context)
+            return beneficiaries
+        if is_policy_rules_question(question, context):
+            result = _policy_rule_details(question, context)
+            next_context = result.pop('_erp_context', None)
+            if key and next_context:
+                _remember_context(cache, key, next_context)
+            return result
         if re.search(r'^(?:hay |vui long |giup toi |giup minh )?(?:xoa|sua|cap nhat|tao moi|phe duyet|chi tra cho)\b', plain(question)):
             return _reply('Chatbot hiện hỗ trợ tra cứu. Bạn thực hiện thay đổi hoặc phê duyệt tại màn hình nghiệp vụ tương ứng nhé.')
-        followup = query_followup(question, context)
-        plan = followup or recognize(question, context)
-        if not followup and model and model.configured:
+        replay = re.fullmatch(
+            r'(?:cho (?:toi|minh) )?(?:xem|tra|liet ke|chay) lai (?:ket qua |truy van )?'
+            r'(?:cua )?(?:cau hoi |cach day )?(\d{1,2}) luot truoc[.?!]*', plain(question))
+        if replay:
+            distance = int(replay[1])
+            previous = turns[-distance] if 1 <= distance <= len(turns) else {}
+            if not previous.get('query'):
+                return _reply('Mình chưa có truy vấn ERP ở lượt đó. Bạn nhắc lại đối tượng muốn tra nhé.')
+            followup = validate_plan(deepcopy(previous['query']))
+        else:
+            followup = _operational_followup(question, context) or query_followup(question, context)
+        # A request for one named household is unambiguous, including short demo codes.
+        household = re.fullmatch(
+            r'(?:(?:cho (?:toi|minh)|xem|tra cuu) )?(?:xem )?(?:thong tin|chi tiet) '
+            r'(?:cua )?ho(?: gia dinh)? (?:ma )?(h\d+|hh-[a-z0-9-]+)[.?!]*', plain(question))
+        explicit_plan = _residential_list(question) or _classification_history(question)
+        if household:
+            plan = Plan('Household', action='detail', record=household[1].upper())
+        else:
+            plan = followup or explicit_plan or recognize(question, context)
+        operational_types = ('Support Application', 'Eligibility Run', 'Eligibility Result',
+                             'Verification Case', 'Verification History', 'Approval Batch', 'Disbursement')
+        operational = plan and plan.doctype in operational_types and (
+            codes_in(question) or re.search(r'\b(?:liet ke|bao nhieu|tong tien|tong kinh phi)\b', plain(question)))
+        if not household and not followup and not explicit_plan and not operational and model and model.configured:
             from social_welfare.rag_helpers import RAGError
 
             try:
-                candidate = model.plan_erp_question(question, planner_contract(), context,
+                planner_context = {**context, 'recent_turns': turns} if turns else context
+                candidate = model.plan_erp_question(question, planner_contract(), planner_context,
                     asdict(plan) if plan else None, today=nowdate())
             except RAGError:
                 if plan is None:

@@ -74,8 +74,10 @@ class TestERPQuestions(unittest.TestCase):
         sessions = types.ModuleType('frappe.sessions')
         sessions.get_expiry_in_seconds = lambda expiry=None: sum(int(p) * factor for p, factor in zip((expiry or '10:00:00').split(':'), (3600, 60, 1)))
         pkg = types.ModuleType('social_welfare'); pkg.__path__ = [str(APP)]
+        pkg.has_chat_permission = lambda: True
+        cls.fake.whitelist = lambda *args, **kwargs: lambda fn: fn
         modules = {'frappe': cls.fake, 'frappe.utils': utils, 'frappe.sessions': sessions, 'social_welfare': pkg}
-        for name in ('erp_questions', 'erp_chat_schema', 'rag_helpers', 'chat_intents', 'policy_comparison'):
+        for name in ('erp_questions', 'erp_chat_schema', 'rag_helpers', 'chat_intents', 'policy_comparison', 'rag'):
             modules['social_welfare.' + name] = None
         cls.saved = {name: sys.modules.get(name) for name in modules}
         for name, value in modules.items():
@@ -86,6 +88,7 @@ class TestERPQuestions(unittest.TestCase):
         cls.erp = importlib.import_module('social_welfare.erp_questions')
         cls.helpers = importlib.import_module('social_welfare.rag_helpers')
         cls.comparison = importlib.import_module('social_welfare.policy_comparison')
+        cls.rag = importlib.import_module('social_welfare.rag')
         cls.schemas = {}
         for path in (APP / 'social_welfare/doctype').glob('*/*.json'):
             data = json.loads(path.read_text()); cls.schemas[data['name']] = data
@@ -215,12 +218,235 @@ class TestERPQuestions(unittest.TestCase):
         result = self.erp.execute(self.plan('Có bao nhiêu hộ nghèo?'))
         self.assertEqual(result['erp_query']['count'], 0)
 
+    def test_operational_plans_and_context_preserve_the_selected_run(self):
+        self.rows['Eligibility Run'] = [dict(name='ER-001', status='RUNNING')]
+        self.rows['Eligibility Result'] = [
+            dict(name='RES-001', eligibility_run='ER-001', result_status='ELIGIBLE'),
+            dict(name='RES-002', eligibility_run='ER-001', result_status='NEED_VERIFICATION'),
+            dict(name='RES-003', eligibility_run='ER-002', result_status='NEED_VERIFICATION')]
+        model = Mock(configured=False)
+        with patch.object(self.rag, '_model', return_value=model):
+            first = self.rag.ask('Đợt ER-001 đã hoàn tất chưa?', conversation_id='run')
+            self.assertEqual(first['erp_query']['count'], 1)
+            count = self.rag.ask('Đợt này có bao nhiêu đối tượng đủ điều kiện?', conversation_id='run')
+            self.assertEqual(count['erp_query']['count'], 1)
+            results = self.rag.ask('Liệt kê kết quả cần xác minh của đợt này.', conversation_id='run')
+            self.assertEqual(results['erp_query']['count'], 1)
+            self.assertIn('RES-002', results['answer'])
+            self.assertNotIn('RES-003', results['answer'])
+        plan = self.plan('Hồ sơ VC-001 đang giao cho ai?')
+        self.assertEqual((plan.doctype, plan.record, plan.fields), ('Verification Case', 'VC-001', ['assigned_reviewer']))
+        plan = self.plan('Số tiền đề nghị và số tiền được duyệt của hồ sơ HS-001 là bao nhiêu?')
+        self.assertEqual(set(plan.fields), {'requested_amount', 'approved_amount'})
+        plan = self.plan('Hộ HH-2026-001 có khoản chi trả nào đã hoàn tất?')
+        self.assertIn(['status', '=', 'PAID'], plan.filters)
+
+    def test_only_unknown_child_conditions_are_returned_for_followup(self):
+        self.rows['Eligibility Result'] = [dict(name='RES-001', result_status='NOT_ELIGIBLE')]
+        doc = Mock(); doc.meta = self.fake.get_meta('Eligibility Result')
+        doc.get.return_value = [
+            dict(rule_name='Chưa rõ', evaluation='UNKNOWN', rule_code='A'),
+            dict(rule_name='Không đạt', evaluation='FAIL', rule_code='B')]
+        self.documents[('Eligibility Result', 'RES-001')] = doc
+        result = self.erp.execute(self.erp.Plan('Eligibility Result', action='explain', record='RES-001', child_evaluation='UNKNOWN'))
+        self.assertIn('Chưa rõ', result['answer'])
+        self.assertNotIn('Không đạt', result['answer'])
+
     def test_program_policy_join_and_history(self):
         self.seed()
         result = self.erp.execute(self.plan('Chương trình CTHT-01 áp dụng phiên bản chính sách nào?'))
         self.assertIn('PV-001', result['answer'])
         result = self.erp.execute(self.plan('Lịch sử xử lý của hộ HH-2026-001'))
         self.assertIn('LSXM-001', result['answer'])
+
+    def test_policy_structure_includes_versions_rules_and_restricted_children(self):
+        self.rows.update({
+            'Policy': [dict(name='CN01', policy_code='CN01', policy_name='Trợ cấp người khuyết tật',
+                            policy_type='Citizen', is_active=1)],
+            'Policy Version': [dict(name='PV-1', policy='CN01', version_number='1', status='ACTIVE'),
+                               dict(name='PV-2', policy='CN01', version_number='2', status='DRAFT')],
+            'Policy Rule': [dict(name='PR-1', policy_version='PV-1', rule_name='Độ tuổi',
+                                 age_operator='GTE', age_from=60, is_required=1),
+                            dict(name='PR-2', policy_version='PV-2', rule_name='Nhóm đối tượng')],
+        })
+        for code in ('PR-1', 'PR-2'):
+            self.documents[('Policy Rule', code)] = Field()
+        with patch.object(self.rag, '_model', return_value=Mock(configured=False)), \
+             patch.object(self.comparison, '_child_values', side_effect=lambda parent, table, field:
+                          ['CN01-KT'] if table == 'target_groups' else None):
+            result = self.rag.ask('Xem chính sách CN01 gồm phiên bản và quy tắc trong ERP')
+            for value in ('CN01', 'PV-1', 'PV-2', 'PR-1', 'PR-2', '60', 'CN01-KT', 'không có quyền xem'):
+                self.assertIn(value, result['answer'])
+            for label in ('Bắt buộc:', 'Thứ tự kiểm tra:', 'Giải thích:'):
+                self.assertNotIn(label, result['answer'])
+            named = self.rag.ask('xem Trợ cấp người khuyết tật gồm những phiên bản nào điều kiện kèm theo trong ERP')
+            self.assertIn('PR-1', named['answer'])
+            self.assertIn('PR-2', named['answer'])
+            self.denied.add('Policy Rule')
+            self.assertIn('không có quyền', self.rag.ask('Chính sách CN01 phiên bản và quy tắc trong ERP')['answer'])
+
+    def test_policy_rule_followup_includes_linked_conditions_and_age(self):
+        self.rows.update({
+            'Policy': [dict(name='CN01', policy_code='CN01', policy_name='Chính sách CN01')],
+            'Policy Version': [dict(name='PV-1', policy='CN01', version_number='1')],
+            'Policy Rule': [dict(name='PR-1', policy_version='PV-1', rule_name='Điều kiện',
+                                 beneficiary_type='Citizen', age_operator='BETWEEN', age_from=6, age_to=18,
+                                 household_classification='Poor Household')],
+            'Target Group': [dict(name='CN01-KT', group_name='Khuyết tật')],
+            'Residential Group': [dict(name='TDP-1', group_name='Hòa Mỹ 1')],
+        })
+        self.documents[('Policy Rule', 'PR-1')] = Field()
+        with patch.object(self.rag, '_model', return_value=Mock(configured=False)), \
+             patch.object(self.comparison, '_child_values', side_effect=lambda parent, table, field:
+                          ['CN01-KT'] if table == 'target_groups' else ['TDP-1']):
+            self.rag.ask('Chính sách CN01 có phiên bản và quy tắc nào trong ERP?', conversation_id='rules')
+            result = self.rag.ask('quy tác của chính sách đó', conversation_id='rules')
+            for value in ('PR-1', 'Khuyết tật', 'Hòa Mỹ 1', 'hộ nghèo', 'từ 6 đến 18 tuổi'):
+                self.assertIn(value, result['answer'])
+            for label in ('Bắt buộc:', 'Thứ tự kiểm tra:', 'Giải thích:'):
+                self.assertNotIn(label, result['answer'])
+            self.assertTrue(all(line.startswith('- ') for line in result['answer'].splitlines()))
+            self.denied.add('Policy Rule')
+            self.assertIn('không có quyền', self.rag.ask('quy tắc của chính sách đó', conversation_id='rules')['answer'])
+
+    def test_compare_policy_configuration_routes_to_both_sources(self):
+        self.rows.update({
+            'Policy': [dict(name='HG05', policy_code='HG05', policy_name='Di dời', policy_type='Household')],
+            'Policy Version': [dict(name='PV-1', policy='HG05', version_number='1', status='ACTIVE')],
+            'Policy Rule': [dict(name='PR-1', policy_version='PV-1', rule_name='Di dời',
+                                 beneficiary_type='Household')],
+            'Target Group': [dict(name='HG05-DD', group_name='Thuộc quyết định di dời khẩn cấp',
+                                  beneficiary_type='Household')],
+        })
+        self.documents[('Policy Rule', 'PR-1')] = Field()
+        self.fake.db = types.SimpleNamespace(sql=Mock(side_effect=[
+            [Field(name='doc1', file_name='HG05.docx')],
+            [Field(document='doc1', file_name='HG05.docx', page='', content='Quyết định di dời.')],
+        ]))
+        model = Mock(configured=True)
+        model.chat_policy_configuration.return_value = '- Điều kiện di dời có trong tài liệu [1].'
+        question = 'Dựa trên tài liệu HG05 trong RAG, các trường đã nhập cho chính sách HG05 trong ERP có phù hợp không?'
+        with patch.object(self.rag, '_model', return_value=model), \
+             patch.object(self.comparison, '_child_values', side_effect=lambda parent, table, field:
+                          ['HG05-DD'] if table == 'target_groups' else []), \
+             patch.object(self.rag, '_compare_policy', side_effect=AssertionError('Sai đường đối chiếu')):
+            result = self.rag.ask(question)
+        self.assertIn('di dời', result['answer'])
+        self.assertEqual(result['sources'][0]['filename'], 'HG05.docx')
+        args = model.chat_policy_configuration.call_args.args
+        self.assertIn('PV-1', args[1])
+        self.assertIn('PR-1', args[1])
+        self.assertIn('HG05-DD (Thuộc quyết định di dời khẩn cấp, Hộ gia đình)', args[1])
+        self.assertIn('Quyết định di dời', args[2])
+
+    def test_compare_configuration_requires_specific_version_document_and_citations(self):
+        self.rows.update({
+            'Policy': [dict(name='HG05', policy_code='HG05', policy_name='Di dời')],
+            'Policy Version': [dict(name='PV-1', policy='HG05', version_number='1'),
+                               dict(name='PV-2', policy='HG05', version_number='2')],
+            'Policy Rule': [],
+        })
+        question = 'So sánh chính sách HG05 trong ERP với tài liệu HG05 trong RAG có phù hợp không?'
+        model = Mock(configured=True)
+        with patch.object(self.rag, '_model', return_value=model):
+            self.assertIn('nhiều phiên bản', self.rag.ask(question)['answer'])
+            self.fake.db = types.SimpleNamespace(sql=Mock(return_value=[
+                Field(name='d1', file_name='HG05-a.docx'), Field(name='d2', file_name='HG05-b.docx')]))
+            self.assertIn('nhiều tài liệu', self.rag.ask(question + ' Phiên bản 1')['answer'])
+            self.fake.db.sql.side_effect = [
+                [Field(name='d1', file_name='HG05-a.docx')],
+                [Field(document='d1', file_name='HG05-a.docx', page='', content='Điều kiện hỗ trợ.')]
+            ]
+            model.chat_policy_configuration.return_value = 'Đã so sánh.'
+            self.assertIn('chưa tạo được', self.rag.ask(question + ' Phiên bản 1')['answer'].lower())
+
+    def test_program_beneficiaries_followup_uses_eligibility_or_paid_status(self):
+        self.rows.update({
+            'Support Program': [dict(name='CT-CN01', code='CT-CN01', is_archived=0)],
+            'Eligibility Run': [dict(name='ER-1', support_program='CT-CN01')],
+            'Eligibility Result': [
+                dict(name='RES-1', eligibility_run='ER-1', citizen='CT-1', result_status='ELIGIBLE'),
+                dict(name='RES-2', eligibility_run='ER-1', citizen='CT-2', result_status='NEED_VERIFICATION')],
+            'Approval Batch': [dict(name='AB-1', support_program='CT-CN01')],
+            'Disbursement': [
+                dict(name='DIS-1', approval_batch='AB-1', citizen='CT-2', status='PAID'),
+                dict(name='DIS-2', approval_batch='AB-1', citizen='CT-1', status='PENDING')],
+            'Citizen': [dict(name='CT-1', full_name='An'), dict(name='CT-2', full_name='Bình')],
+        })
+        context = {'doctype': 'Support Program', 'record': 'CT-CN01'}
+        result = self.erp._program_beneficiaries('danh sách các công dân được hưởng chính sách này', context)
+        self.assertIn('đủ điều kiện', result['answer'])
+        self.assertIn('An', result['answer'])
+        self.assertNotIn('Bình', result['answer'])
+        result = self.erp._program_beneficiaries('danh sách công dân đã nhận chương trình CT-CN01', {})
+        self.assertIn('Bình', result['answer'])
+        self.assertNotIn('An', result['answer'])
+        self.denied.add('Eligibility Result')
+        with self.assertRaises(self.erp.QueryError):
+            self.erp._program_beneficiaries('danh sách công dân được hưởng chương trình CT-CN01', {})
+        with self.assertRaises(self.erp.QueryError):
+            self.erp._program_beneficiaries('danh sách công dân được hưởng chính sách này', {})
+
+    def test_program_question_replaces_previous_policy_context(self):
+        self.rows.update({
+            'Support Program': [dict(name='CT-CN01', code='CT-CN01', is_archived=0)],
+            'Eligibility Run': [dict(name='ER-1', support_program='CT-CN01')],
+            'Eligibility Result': [dict(name='RES-1', eligibility_run='ER-1', citizen='CT-1', result_status='ELIGIBLE')],
+            'Citizen': [dict(name='CT-1', full_name='Nguyễn An')],
+        })
+        self.erp._remember_context(self.cache, self.erp._context_key('switch'),
+                                   {'doctype': 'Policy', 'record': 'HG05'})
+        with patch.object(self.rag, '_model', return_value=Mock(configured=False)):
+            result = self.rag.ask('Danh sách công dân đủ điều kiện theo chương trình CT-CN01.', conversation_id='switch')
+        self.assertIn('CT-CN01', result['answer'])
+        self.assertIn('Nguyễn An', result['answer'])
+        self.assertNotIn('HG05', result['answer'])
+        context = self.cache.get_value(self.erp._context_key('switch'))
+        self.assertEqual((context['doctype'], context['record']), ('Support Program', 'CT-CN01'))
+
+    def test_program_code_and_ineligible_followup(self):
+        self.rows.update({
+            'Support Program': [dict(name='CT-CN02', code='CT-CN02', is_archived=0)],
+            'Eligibility Run': [dict(name='ER-2', support_program='CT-CN02')],
+            'Eligibility Result': [
+                dict(name='RES-1', eligibility_run='ER-2', citizen='CT-1', result_status='ELIGIBLE'),
+                dict(name='RES-2', eligibility_run='ER-2', citizen='CT-2', result_status='NOT_ELIGIBLE')],
+            'Citizen': [dict(name='CT-1', full_name='An'), dict(name='CT-2', full_name='Bình')],
+        })
+        self.assertEqual(self.erp.code_type('CT-CN02'), 'Support Program')
+        self.assertEqual(self.erp.code_type('CT-000001'), 'Citizen')
+        with patch.object(self.rag, '_model', return_value=Mock(configured=False)):
+            result = self.rag.ask('những ai không đủ điều kiện của chương trinhg CT-CN02', conversation_id='program')
+            self.assertIn('Bình', result['answer'])
+            self.assertNotIn('An (', result['answer'])
+            result = self.rag.ask('những ai không đủ điều kiện', conversation_id='program')
+            self.assertIn('CT-CN02', result['answer'])
+            self.assertIn('Bình', result['answer'])
+
+    def test_household_classification_history_by_short_code(self):
+        self.rows['Household'] = [dict(name=code, is_archived=0) for code in ('H09', 'H07', 'HG7')]
+        self.rows['Household Classification'] = [
+            dict(name='HC-1', household='H09', period='2025', valid_from='2025-01-01',
+                 valid_to='2025-12-31', classification='Poor Household', is_void=1),
+            dict(name='HC-2', household='H09', period='2026', valid_from='2026-01-01',
+                 valid_to='2026-12-31', classification='Normal'),
+            dict(name='HC-3', household='HG7', period='2024', classification='Near-poor Household', is_legacy=1),
+        ]
+        model = Mock(configured=True)
+        question = '- Lịch sử phân loại của hộ HG9 này thế nào?'
+        reply = self.erp.answer_question(question, model)
+        self.assertEqual(reply['erp_query']['count'], 2)
+        self.assertIn('H09', reply['answer'])
+        self.assertLess(reply['answer'].index('2026'), reply['answer'].index('2025'))
+        self.assertIn('đã hủy hiệu lực', reply['answer'])
+        exact = self.erp.answer_question(question.replace('HG9', 'HG7'), model)
+        self.assertIn('HG7', exact['answer'])
+        self.assertIn('dữ liệu cũ', exact['answer'])
+        model.plan_erp_question.assert_not_called()
+        self.denied.add('Household Classification')
+        denied = self.erp.answer_question(question, model)
+        self.assertNotIn('erp_query', denied)
+        self.assertNotIn('2026', denied['answer'])
 
     def test_exact_aggregate_and_date_endpoint(self):
         self.seed()
@@ -360,6 +586,204 @@ class TestERPQuestions(unittest.TestCase):
             sent = json.loads(request.call_args.args[0].data)
             self.assertNotIn('generationConfig', sent)
 
+    def test_policy_explanation_uses_matching_rag_document(self):
+        document = Field(name='doc-hg05', file_name='HG05-policy.docx')
+        chunk = Field(document='doc-hg05', file_name='HG05-policy.docx', page='', content='Điều kiện di dời khẩn cấp.')
+        self.fake.db = types.SimpleNamespace(sql=Mock(side_effect=[[document], [chunk]]))
+        model = Mock(configured=True, embedding_model='gemini-embedding-001')
+        model.chat.return_value = 'HG05 hỗ trợ hộ phải di dời khẩn cấp [1].'
+        question = 'Mã chính sách HG05 giải thích thông tin chính sách này'
+        with patch.object(self.rag, '_model', return_value=model), \
+             patch.object(self.rag, '_compare_policy', return_value=None), \
+             patch.object(self.erp, 'answer_question') as erp_answer:
+            result = self.rag.ask(question)
+        erp_answer.assert_not_called()
+        self.assertIn('di dời khẩn cấp', result['answer'])
+        self.assertEqual(result['sources'], [{'document': 'doc-hg05', 'filename': 'HG05-policy.docx', 'page': ''}])
+        self.assertIn('HG05', self.fake.db.sql.call_args_list[0].args[1][1])
+
+    def test_policy_explanation_does_not_mix_documents_with_same_code(self):
+        documents = [Field(name='a', file_name='HG05-v1.docx'), Field(name='b', file_name='HG05-v2.docx')]
+        self.fake.db = types.SimpleNamespace(sql=Mock(return_value=documents))
+        model = Mock(configured=True, embedding_model='gemini-embedding-001')
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag._explain_policy_document('Giải thích chính sách HG05')
+        self.assertIn('nhiều tài liệu', result['answer'])
+        self.assertEqual(self.fake.db.sql.call_count, 1)
+        model.chat.assert_not_called()
+
+    def test_policy_explanation_can_select_named_document(self):
+        document = Field(name='doc-v2', file_name='HG05-v2.docx')
+        chunk = Field(document='doc-v2', file_name='HG05-v2.docx', page='', content='Điều kiện phiên bản hai.')
+        self.fake.db = types.SimpleNamespace(sql=Mock(side_effect=[[document], [chunk]]))
+        model = Mock(configured=True, embedding_model='gemini-embedding-001')
+        model.chat.return_value = 'Phiên bản hai [1].'
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag._explain_policy_document('Giải thích chính sách HG05 theo "HG05-v2.docx"')
+        self.assertEqual(self.fake.db.sql.call_args_list[0].args[1][-1], 'HG05-v2.docx')
+        self.assertEqual(result['sources'][0]['document'], 'doc-v2')
+
+    def test_rag_document_inventory_lists_every_document_without_vector_search(self):
+        rows = [Field(name=f'doc-{index}', file_name=f'DOC-{index}.docx',
+            status='ready' if index < 6 else 'pending', error='') for index in range(1, 7)]
+        self.fake.db = types.SimpleNamespace(sql=Mock(return_value=rows))
+        key = self.erp._context_key('rag-list')
+        self.cache.set_value(key, {'doctype': 'Policy', 'record': 'CN07'}, user=True)
+        with patch.object(self.rag, '_model', side_effect=AssertionError('Gemini must not be called')), \
+             patch.object(self.rag, '_compare_policy', side_effect=AssertionError('Comparison must not be called')):
+            result = self.rag.ask('Liệt kê các tài liệu trong RAG', conversation_id='rag-list')
+        self.assertIn('6 tài liệu', result['answer'])
+        for row in rows:
+            self.assertIn(row.file_name, result['answer'])
+        self.assertIn('Đang xử lý', result['answer'])
+        self.assertEqual(len(result['sources']), 5)
+        self.assertIsNone(self.cache.get_value(key))
+        self.fake.db.sql.assert_called_once()
+        self.assertIsNone(self.rag._list_rag_documents('Theo tài liệu HG05, liệt kê điều kiện'))
+
+    def test_rag_policy_count_uses_unique_ready_codes(self):
+        names = ['CN03-a.docx', 'HG05-a.docx', 'HG04-a.docx', 'HG01-a.docx',
+            'CN07-a.docx', 'CN01-a.docx', 'CN03-v2.docx', 'HG07-pending.docx', 'Doi-tuong.md']
+        rows = [Field(name=f'doc-{index}', file_name=name,
+            category='subject' if name == 'Doi-tuong.md' else 'individual' if name.startswith('CN') else 'household',
+            status='pending' if name == 'HG07-pending.docx' else 'ready', error='')
+            for index, name in enumerate(names)]
+        self.fake.db = types.SimpleNamespace(sql=Mock(return_value=rows))
+        with patch.object(self.rag, '_model', side_effect=AssertionError('Gemini must not be called')), \
+             patch.object(self.rag, '_compare_policy', side_effect=AssertionError('Comparison must not be called')):
+            result = self.rag.ask('Có bao nhiêu chính sách trong RAG?')
+        self.assertIn('6 chính sách sẵn sàng', result['answer'])
+        self.assertIn('7 tài liệu', result['answer'])
+        self.assertNotIn('HG07', result['answer'])
+        self.assertNotIn('Doi-tuong', result['answer'])
+        self.assertEqual(len(result['sources']), 7)
+        self.fake.db.sql.assert_called_once()
+
+    def test_erp_reply_shows_only_model_paragraph(self):
+        model = Mock(configured=True)
+        cases = (
+            ('Có bao nhiêu chính sách?', 'Có 6 bản ghi chính sách trong phạm vi bạn được xem.', 'Con số 6 chỉ tính các chính sách bạn được phép xem.'),
+            ('Giải thích chính sách HG05', 'HG05: Loại đối tượng: Hộ gia đình; Đang áp dụng: 1.', 'HG05 dành cho hộ gia đình và hiện được đánh dấu đang áp dụng.'),
+            ('Chính sách KHONGCO ở đâu?', 'Không tìm thấy bản ghi phù hợp trong phạm vi bạn được xem.', 'Chưa tìm thấy bản ghi phù hợp trong phạm vi bạn được xem.'),
+        )
+        with patch.object(self.rag, '_model', return_value=model):
+            for question, facts, explanation in cases:
+                with self.subTest(question=question):
+                    model.chat_database.return_value = explanation
+                    result = self.rag._naturalize_data_answer(question, {
+                        'answer': facts, 'sources': [], '_erp_verified': True,
+                        'erp_query': {'doctype': 'Policy', 'action': 'detail', 'count': 1},
+                    })
+                    self.assertEqual(result['answer'], explanation)
+                    self.assertNotIn('_erp_verified', result)
+                    self.assertEqual(result['erp_query']['doctype'], 'Policy')
+                    model.chat_database.assert_called_with(question, facts, '', list_size=0)
+
+    def test_named_neighborhood_list_and_followup(self):
+        self.seed()
+        self.rows['Residential Group'] = [dict(name='TDP-01', group_name='Hòa Mỹ 1'),
+            dict(name='TDP-02', group_name='Hòa Mỹ 2')]
+        self.rows['Household'].append(dict(name='HH-OTHER', residential_group_ref='TDP-02', is_archived=0))
+        self.rows['Citizen'].append(dict(name='CT-OTHER', household='HH-OTHER', is_archived=0))
+        model = Mock(configured=True)
+        model.chat_database.side_effect = self.helpers.RAGError('unavailable')
+        with patch.object(self.rag, '_model', return_value=model):
+            for noun, dt in [('công dân', 'Citizen'), ('hộ công dân', 'Household')]:
+                result = self.rag.ask(f'liệt kê thông tin các {noun} ở tổ dân phố Hoà Mỹ 1', conversation_id='area')
+                self.assertEqual(result['erp_query'], dict(doctype=dt, action='list', count=1))
+                self.assertIn('Nguyễn Văn An', result['answer'])
+                self.assertNotIn('OTHER', result['answer'])
+                again = self.rag.ask('liệt kê thông tin', conversation_id='area')
+                self.assertEqual(again['erp_query'], result['erp_query'])
+            self.assertIn('đối tượng nào', self.rag.ask('liệt kê thông tin')['answer'])
+            short = self.rag.ask('liệt kê các công dân ở phố Hoà Mỹ 2')
+            self.assertEqual(short['erp_query'], dict(doctype='Citizen', action='list', count=1))
+            self.assertIn('CT-OTHER', short['answer'])
+            self.assertNotIn('Nguyễn Văn An', short['answer'])
+            self.denied.add('Household')
+            denied = self.rag.ask('liệt kê các công dân tại tổ dân phố Hòa Mỹ 1')
+            self.assertIn('không có quyền', denied['answer'])
+        model.plan_erp_question.assert_not_called()
+
+    def test_short_household_code_returns_readable_details_when_generation_fails(self):
+        question = 'cho tôi thông tin hộ gia đình H09'
+        self.rows['Household'] = [
+            dict(name='H09', head_name='An', member_count=3, average_income=3200000, is_archived=0),
+            dict(name='H10', head_name='Bình', is_archived=0)]
+        model = Mock(configured=True)
+        model.chat_database.side_effect = self.helpers.RAGError('unavailable')
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag.ask(question)
+            self.assertEqual(result['answer'], 'Hộ H09 có 3 thành viên, do An làm chủ hộ. Thu nhập bình quân là 3.200.000 đồng/người/tháng.')
+            self.field_denied['Household'] = {'average_income'}
+            self.assertNotIn('thu nhập', self.rag.ask(question)['answer'].lower())
+        model.plan_erp_question.assert_not_called()
+
+    def test_household_members_answer_lists_every_name_on_its_own_line(self):
+        names = ['An', 'Bình', 'Chi']
+        self.rows['Citizen'] = [dict(name=f'CD-{i}', full_name=name, household='H09', is_archived=0)
+            for i, name in enumerate(names, 1)]
+        question = 'Hộ H09 có những thành viên nào?'
+        model = Mock(configured=True)
+        model.plan_erp_question.return_value = {'route': 'erp', 'plan': {'doctype': 'Citizen',
+            'action': 'list', 'fields': ['full_name', 'household'], 'filters': [['household', '=', 'H09']]}}
+        model.chat_database.side_effect = ['Hộ H09 gồm An, Bình và Chi.', 'Hộ H09 gồm\n- An\n- Bình\n- Chi']
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag.ask(question)
+        self.assertEqual(result['answer'], 'Hộ H09 gồm\n- An\n- Bình\n- Chi')
+        self.assertEqual(model.chat_database.call_count, 2)
+        self.assertNotIn('_llm_literals', result)
+
+    def test_target_group_list_preserves_display_limit_when_generation_fails(self):
+        codes = ['CN01-KT', 'CN03-HT', 'CN07-HT', 'HG04-SN', 'HG05-DD']
+        self.rows['Target Group'] = [dict(name=code, group_code=code, group_name=f'Nhóm {code}') for code in codes]
+        plan = self.erp.Plan('Target Group', limit=3)
+        with patch.object(self.rag, '_model', return_value=Mock(configured=False)):
+            reply = self.rag._naturalize_data_answer('Liệt kê nhóm đối tượng', self.erp.execute(plan))
+        heading, *items = reply['answer'].splitlines()
+        self.assertIn('3 trong số 5', heading)
+        self.assertEqual(len(items), 3)
+        for line, code in zip(items, codes):
+            self.assertTrue(line.startswith('- '))
+            self.assertIn(code, line)
+        self.assertNotIn('_list_size', reply)
+
+    def test_erp_explanation_failure_is_visible_and_keeps_checked_facts(self):
+        model = Mock(configured=True)
+        model.chat_database.side_effect = self.helpers.RAGError('Gemini unavailable')
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag._naturalize_data_answer('Có bao nhiêu?', {
+                'answer': 'Có 6 bản ghi.', 'sources': [], '_erp_verified': True,
+            })
+        self.assertEqual(result['answer'], 'Có 6 bản ghi.')
+
+    def test_erp_explanation_rejects_new_numbers(self):
+        model = Mock(configured=True)
+        model.chat_database.return_value = 'Có 99 hồ sơ đủ điều kiện.'
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag._naturalize_data_answer('Có bao nhiêu?', {
+                'answer': 'Có 6 bản ghi.', 'sources': [], '_erp_verified': True,
+            })
+        self.assertEqual(model.chat_database.call_count, 2)
+        self.assertNotIn('99', result['answer'])
+
+    def test_ask_adds_llm_explanation_to_erp_lookup_and_comparison(self):
+        model = Mock(configured=True)
+        lookup = {'answer': 'Có 6 chính sách trong phạm vi bạn được xem.', 'sources': [], '_erp_verified': True}
+        comparison = {'answer': 'Kết quả tham khảo: Chưa đủ căn cứ đối chiếu.', 'sources': [],
+            'comparison': {'mode': 'erp', 'status': 'INSUFFICIENT'}}
+        with patch.object(self.rag, '_model', return_value=model), \
+             patch.object(self.rag, '_explain_policy_document', return_value=None), \
+             patch.object(self.rag, '_compare_policy', side_effect=[None, comparison]), \
+             patch.object(self.erp, 'answer_question', return_value=lookup) as erp_answer:
+            model.chat_database.return_value = 'Con số 6 chỉ gồm các chính sách bạn được phép xem.'
+            first = self.rag.ask('Có bao nhiêu chính sách?')
+            model.chat_database.return_value = 'Đối chiếu này chỉ mang tính tham khảo; cần thêm căn cứ.'
+            second = self.rag.ask('Đối chiếu hộ với chính sách')
+        self.assertIn('Con số 6', first['answer'])
+        self.assertIn('Đối chiếu này', second['answer'])
+        erp_answer.assert_called_once()
+
     def seed_policy_versions(self):
         self.rows['Policy'] = [dict(name='DEMO-POLICY-DISASTER-2026',policy_code='DEMO-POLICY-DISASTER-2026',policy_name='Thiên tai')]
         self.rows['Policy Version'] = [
@@ -367,6 +791,32 @@ class TestERPQuestions(unittest.TestCase):
             dict(name='PV-002',policy='DEMO-POLICY-DISASTER-2026',version_number='2',status='ACTIVE'),
             dict(name='PV-003',policy='OTHER-POLICY',version_number='1',status='ACTIVE'),
         ]
+
+    def test_ask_can_revisit_an_older_query_and_recheck_current_data(self):
+        self.seed()
+        model = Mock(configured=False)
+        with patch.object(self.rag, '_model', return_value=model):
+            def ask(q, chat='history-test'):
+                return self.rag.ask(q, conversation_id=chat)
+            ask('Có bao nhiêu công dân?')
+            ask('Có bao nhiêu hộ gia đình?')
+            ask('Có bao nhiêu chương trình hỗ trợ?')
+            self.rows['Citizen'].append(dict(name='CT-002', is_archived=0))
+            recall = 'Xem lại kết quả 3 lượt trước'
+            self.assertEqual(ask(recall)['erp_query'], dict(doctype='Citizen', action='count', count=2))
+            self.assertNotIn('erp_query', ask(recall, 'other-chat'))
+            self.denied.add('Citizen')
+            self.assertIn('không có quyền', ask('Xem lại kết quả 1 lượt trước')['answer'])
+            for _ in range(8):
+                ask('Có bao nhiêu hộ gia đình?')
+            key = self.erp._context_key('history-test') + ':turns'
+            turns = self.cache.get_value(key, user=True)
+            self.assertEqual(len(turns), 5)
+            self.assertTrue(all(turn['query']['doctype'] == 'Household' for turn in turns))
+            self.assertEqual(ask('Xem lại kết quả 5 lượt trước')['erp_query']['doctype'], 'Household')
+            self.assertNotIn('erp_query', ask('Xem lại kết quả 6 lượt trước'))
+            self.erp.clear_chat_session()
+            self.assertIsNone(self.cache.get_value(key, user=True))
 
     def test_count_then_list_keeps_policy_in_same_chat(self):
         self.seed_policy_versions()
@@ -382,6 +832,27 @@ class TestERPQuestions(unittest.TestCase):
                 self.assertIn('PV-001',result['answer']); self.assertIn('PV-002',result['answer'])
                 self.assertNotIn('PV-003',result['answer'])
         model.plan_erp_question.assert_not_called()
+
+    def test_policy_audience_followup_uses_last_policy_not_comparison(self):
+        self.rows['Policy'] = [dict(name='CN07', policy_code='CN07',
+            policy_name='Hỗ trợ chi phí học tập', policy_type='Citizen', is_active=1)]
+        first = self.erp.answer_question('Thông tin chính sách mã CN07 trong ERP', conversation_id='cn07-chat')
+        self.assertEqual(first['erp_query']['doctype'], 'Policy')
+        context = self.cache.get_value(self.erp._context_key('cn07-chat'))
+        self.assertEqual(context['record'], 'CN07')
+        question = 'Nó áp dụng cho đối tượng nào?'
+        self.assertIsNone(self.comparison.recognize_comparison(question, context))
+        self.assertIsNone(self.comparison.recognize_comparison('Chính sách CN07 áp dụng cho đối tượng nào?'))
+        model = Mock(configured=True)
+        result = self.erp.answer_question(question, model=model, conversation_id='cn07-chat')
+        self.assertEqual(result['erp_query']['doctype'], 'Policy')
+        self.assertIn('Loại đối tượng: Công dân', result['answer'])
+        self.assertNotIn('mã công dân', result['answer'])
+        model.plan_erp_question.assert_not_called()
+        model.chat_database.return_value = 'CN07 dành cho công dân.'
+        with patch.object(self.rag, '_model', return_value=model):
+            full_reply = self.rag.ask(question, conversation_id='cn07-chat')
+        self.assertEqual('CN07 dành cho công dân.', full_reply['answer'])
 
     def test_followup_reuses_semantic_filters_and_rechecks_permissions(self):
         self.seed_policy_versions()
@@ -599,6 +1070,22 @@ class TestERPQuestions(unittest.TestCase):
         self.fake.db.sql.side_effect=[[document],[chunk]]; model.chat.return_value='Một kết luận không có nguồn.'
         result=self.comparison.answer_comparison('Đối chiếu HH-2026-001 với HG01',model)
         self.assertEqual(result['comparison']['status'],'CLARIFICATION_REQUIRED')
+
+    def test_short_household_code_in_rag_comparison(self):
+        self.seed_comparison()
+        self.rows['Household'].append(dict(name='H07', household_code='H07', is_archived=0))
+        document = Field(name='doc-05', file_name='HG05-ho-tro.docx')
+        chunk = Field(document='doc-05', file_name=document.file_name, page='', content='Điều kiện di dời.')
+        self.fake.db = types.SimpleNamespace(sql=Mock(side_effect=[[document], [chunk]]))
+        model = Mock(configured=True)
+        model.chat.return_value = 'Cần kiểm tra căn cứ di dời theo tài liệu [1].'
+        question = 'Hộ H07 có đủ điều kiện theo tài liệu HG05 trong RAG không?'
+        with patch.object(self.rag, '_model', return_value=model):
+            result = self.rag.ask(question)
+        self.assertEqual(result['comparison']['subject'], 'H07')
+        self.assertEqual(result['comparison']['status'], 'REFERENCE_ONLY')
+        self.assertEqual(result['sources'][0]['document'], 'doc-05')
+        self.assertEqual(model.chat.call_args.kwargs['comparison']['Dữ kiện ERP đọc được']['subject'], 'H07')
 
     def test_document_duplicates_are_not_silently_merged(self):
         self.seed_comparison()
