@@ -1,18 +1,7 @@
 (() => {
     const escape = value => frappe.utils.escape_html(String(value == null ? "" : value));
     function conversationId() {
-        const key = `social_welfare:chat:${frappe.session.user}`;
-        const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
-        try {
-            let id = sessionStorage.getItem(key);
-            if (!id || !/^[a-f0-9]{32}$/.test(id)) {
-                id = fresh();
-                sessionStorage.setItem(key, id);
-            }
-            return id;
-        } catch {
-            return fresh();
-        }
+        return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
     }
     const sourceUrl = source => {
         const url = `/api/method/social_welfare.rag.source_file?document=${encodeURIComponent(source.document)}`;
@@ -21,8 +10,8 @@
     };
     const renderAnswer = value => {
         const cleanAnswer = String(value || "")
-            .replace(/(?:\s*\[\d+\](?:\s*[,;]\s*)?)+/g, "")
-            .replace(/\s+([.,;:!?])/g, "$1");
+            .replace(/[ \t]*\[\s*\d+(?:\s*[,;]\s*\d+)*\s*\]/g, "")
+            .replace(/[ \t]+([.,;:!?])/g, "$1");
         const inline = line => escape(line)
             .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
             .replace(/`([^`\n]+)`/g, "<code>$1</code>");
@@ -49,7 +38,7 @@
                     </header>
                     <div class="ward-chat-messages" role="log" aria-live="polite">
                         <div class="ward-chat-message ward-chat-answer ward-chat-hint">Xin chào! Bạn có thể hỏi về chính sách hoặc số liệu hộ gia đình trong ERP.</div>
-                        <div class="ward-chat-suggestions" aria-label="Câu hỏi gợi ý"><button type="button">Xin chào</button><button type="button">Bạn có thể giúp gì?</button><button type="button">Có bao nhiêu hộ nghèo và cận nghèo?</button><button type="button">Liệt kê hộ có thu nhập dưới 1 triệu</button><button type="button">Điều kiện nhận hỗ trợ là gì?</button></div>
+                        <div class="ward-chat-suggestions" aria-label="Câu hỏi gợi ý"><button type="button">Xin chào</button><button type="button">Bạn có thể giúp gì?</button><button type="button">Có bao nhiêu hộ nghèo và cận nghèo?</button><button type="button">Các chính sách có trong ERP?</button><button type="button">Các chương trình có trong ERP?</button></div>
                     </div>
                     <div class="ward-chat-attachment" hidden><span class="ward-chat-attachment-name"></span><button type="button" class="ward-chat-attachment-remove" aria-label="Bỏ tệp đính kèm">×</button></div>
                     <form class="ward-chat-form"><button type="button" class="ward-chat-upload" title="Đính kèm tệp cho câu hỏi" aria-label="Đính kèm tệp cho câu hỏi">＋</button><input class="ward-chat-input" type="text" maxlength="2000" required placeholder="Nhập câu hỏi của bạn…" aria-label="Câu hỏi" />

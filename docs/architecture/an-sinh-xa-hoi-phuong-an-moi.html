@@ -1,0 +1,44 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kiến trúc an sinh xã hội – phương án mới</title><style>html,body{margin:0;background:#e8edf4}main{max-width:1920px;margin:auto}svg{display:block;width:100%;height:auto}@media(max-width:900px){main{min-width:900px}}@media print{html,body{background:white}main{min-width:0;max-width:none}svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}}@page{size:16in 9in;margin:0}</style></head><body><main><svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+<title id="title">Kiến trúc hệ thống an sinh xã hội cấp phường</title>
+<desc id="desc">Các vai trò dùng Frappe Desk để truy cập ứng dụng an sinh xã hội. Các phân hệ quản lý hồ sơ, chính sách, chương trình, xét điều kiện và phê duyệt. Trợ lý AI tra cứu dữ liệu và tài liệu theo quyền, sử dụng Gemini khi được cấu hình. MariaDB lưu dữ liệu và chỉ mục RAG, Frappe File lưu tệp nguồn, Redis và worker xử lý lập chỉ mục.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker><marker id="arrow-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#7856c7"/></marker></defs>
+<style>
+text{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;fill:#172b46}.title{font-size:38px;font-weight:750;letter-spacing:-.6px}.subtitle{font-size:18px;fill:#62738a}.section{font-size:17px;font-weight:750;letter-spacing:1.3px;fill:#436080}.name{font-size:23px;font-weight:720}.detail{font-size:17px;fill:#52657d}.tag{font-size:15px;font-weight:700;fill:#49637e}.edge{fill:none;stroke:#64748b;stroke-width:2.5;stroke-linejoin:round;marker-end:url(#arrow)}.ai-edge{fill:none;stroke:#7856c7;stroke-width:2.5;stroke-dasharray:8 6;stroke-linejoin:round;marker-end:url(#arrow-ai)}.edge-label{font-size:15px;fill:#55677e;paint-order:stroke;stroke:#f7f9fc;stroke-width:7;stroke-linejoin:round}.box{fill:white;stroke:#d8e1eb;stroke-width:1.5}.biz{fill:#f4f8ff;stroke:#a9c2e3;stroke-width:1.5}.ai{fill:#f8f5ff;stroke:#c9b9ed;stroke-width:1.5}.storage{fill:#f3faf8;stroke:#a6d4c7;stroke-width:1.5}.external{fill:#fff9f0;stroke:#e8c999;stroke-width:1.5}
+</style>
+<rect width="1920" height="1080" fill="#f7f9fc"/>
+<text x="80" y="78" class="title">Kiến trúc hệ thống an sinh xã hội cấp phường</text>
+<text x="82" y="112" class="subtitle">Tổng quan thành phần và kết nối chính</text>
+<!-- Users -->
+<rect x="80" y="145" width="1760" height="98" rx="16" class="box"/>
+<text x="110" y="183" class="section">NGƯỜI DÙNG</text>
+<text x="110" y="215" class="detail">Theo vai trò và quyền hạn</text>
+<text x="420" y="202" class="name">Cán bộ an sinh</text><text x="770" y="202" class="name">Người xác minh</text><text x="1125" y="202" class="name">Lãnh đạo phường</text><text x="1495" y="202" class="name">Cán bộ tài chính</text>
+<path d="M960 243V278" class="edge"/>
+<rect x="80" y="280" width="1760" height="83" rx="16" fill="#eaf2ff" stroke="#a7c3eb" stroke-width="1.5"/>
+<text x="110" y="315" class="section">GIAO DIỆN</text><text x="430" y="316" class="name">ERPNext / Frappe Desk</text><text x="430" y="342" class="detail">Biểu mẫu · Hàng đợi xác minh · Báo cáo · Trợ lý</text>
+<path d="M960 363V403" class="edge"/>
+<!-- Application -->
+<rect x="80" y="405" width="1760" height="360" rx="18" fill="#fff" stroke="#ccd9e8" stroke-width="1.5"/>
+<text x="110" y="443" class="section">ỨNG DỤNG AN SINH XÃ HỘI</text><text x="1710" y="443" class="tag" text-anchor="end">social_welfare · Python</text>
+<rect x="110" y="475" width="290" height="104" rx="12" class="biz"/><text x="130" y="511" class="name">Hồ sơ dân cư</text><text x="130" y="541" class="detail">Hộ · Công dân · Xác minh</text>
+<rect x="435" y="475" width="265" height="104" rx="12" class="biz"/><text x="455" y="511" class="name">Chính sách</text><text x="455" y="541" class="detail">Phiên bản · Quy tắc</text>
+<rect x="735" y="475" width="310" height="104" rx="12" class="biz"/><text x="755" y="511" class="name">Chương trình hỗ trợ</text><text x="755" y="541" class="detail">Đối tượng · Mức hỗ trợ</text>
+<rect x="1080" y="475" width="345" height="104" rx="12" class="biz"/><text x="1100" y="511" class="name">Phê duyệt và chi trả</text><text x="1100" y="541" class="detail">Quyết định · Xác nhận chi</text>
+<rect x="1470" y="475" width="340" height="235" rx="12" class="ai"/><text x="1490" y="511" class="name" style="fill:#6041a1">Trợ lý an sinh AI</text><text x="1490" y="548" class="detail">Tra cứu ERP theo quyền</text><text x="1490" y="578" class="detail">Tra cứu tài liệu có trích dẫn</text><text x="1490" y="672" class="detail">Cán bộ quyết định</text>
+<path d="M255 579V625H567V645" class="edge"/><path d="M567 579V645" class="edge"/><path d="M890 579V625H657V645" class="edge"/>
+<rect x="435" y="645" width="355" height="65" rx="12" fill="#e7f0ff" stroke="#8daed8" stroke-width="1.5"/><text x="612" y="685" class="name" text-anchor="middle">Xét điều kiện</text>
+<path d="M790 677H1252V579" class="edge"/><text x="985" y="662" class="edge-label" text-anchor="middle">Kết quả xét</text>
+<!-- data connections -->
+<rect x="80" y="834" width="1760" height="170" rx="18" class="box"/>
+<path d="M285 765V890" class="edge"/><text x="300" y="805" class="edge-label">Lưu dữ liệu nghiệp vụ</text>
+<path d="M1500 710V795H1400V890" class="ai-edge"/><text x="1485" y="790" class="edge-label">Câu hỏi · Ngữ cảnh</text>
+<path d="M1580 710V810H420V890" class="ai-edge"/><text x="1100" y="804" class="edge-label">Đọc ERP và chỉ mục RAG theo quyền</text>
+
+<text x="500" y="870" class="section">DỮ LIỆU VÀ DỊCH VỤ</text>
+<rect x="110" y="890" width="370" height="85" rx="12" class="storage"/><text x="130" y="923" class="name">MariaDB</text><text x="130" y="951" class="detail">Dữ liệu nghiệp vụ · Chỉ mục RAG</text>
+<rect x="505" y="890" width="335" height="85" rx="12" class="storage"/><text x="525" y="923" class="name">Frappe File</text><text x="525" y="951" class="detail">Tài liệu nguồn · Minh chứng</text>
+<rect x="865" y="890" width="370" height="85" rx="12" class="storage"/><text x="885" y="923" class="name">Redis queue + Worker</text><text x="885" y="951" class="detail">Lập chỉ mục tài liệu</text>
+<rect x="1280" y="890" width="530" height="85" rx="12" class="external"/><text x="1300" y="923" class="name">Gemini API</text><text x="1300" y="951" class="detail">Dịch vụ ngoài · Cần cấu hình API key</text>
+<path d="M840 933H865" class="ai-edge"/><path d="M1235 933H1280" class="ai-edge"/>
+<text x="110" y="1041" class="detail">Nét liền: kết nối nghiệp vụ</text><path d="M432 1035h55" class="ai-edge"/><text x="500" y="1041" class="detail">Nét đứt: kết nối trợ lý AI và lập chỉ mục</text>
+</svg></main></body></html>

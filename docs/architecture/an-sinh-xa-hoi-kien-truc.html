@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiến trúc Frappe</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #18324b;
+      background: #edf2f8;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    h1, h2, h3, p, ul { margin: 0; }
+
+    .scroller { overflow-x: auto; padding: 24px; }
+    .frame { container-type: inline-size; width: 100%; min-width: 1020px; max-width: 1360px; margin: auto; }
+    .diagram {
+      --u: calc(100cqi / 1360);
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1360 / 864;
+      background: #fff;
+      border-radius: calc(16 * var(--u));
+      box-shadow: 0 0 0 1px #d3deeb, 0 12px 32px #25467013;
+      font-size: calc(14 * var(--u));
+      line-height: 1.35;
+    }
+
+    .position {
+      position: absolute;
+      left: calc(var(--x) * var(--u));
+      top: calc(var(--y) * var(--u));
+      width: calc(var(--w) * var(--u));
+      height: calc(var(--h) * var(--u));
+    }
+
+    .panel, .card, .chip {
+      border: 1px solid #c4d7ed;
+      border-radius: calc(10 * var(--u));
+      background: #fff;
+    }
+
+    .panel-title {
+      color: #23588f;
+      font-size: calc(13 * var(--u));
+      font-weight: 750;
+      letter-spacing: .045em;
+      text-transform: uppercase;
+    }
+
+    .group-title {
+      position: absolute;
+      top: calc(13 * var(--u));
+      left: calc(16 * var(--u));
+    }
+
+    .interface {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: calc(7 * var(--u));
+      background: #f0f6fc;
+    }
+
+    .interface h2 { font-size: calc(20 * var(--u)); line-height: 1.12; }
+    .roles, .links, .stack, .modules, .storage-items, .legend { list-style: none; padding: 0; }
+    .roles, .links, .stack, .storage-items, .legend { display: flex; align-items: center; }
+    .roles { gap: calc(7 * var(--u)); font-weight: 650; }
+    .roles li {
+      padding: calc(3 * var(--u)) calc(10 * var(--u));
+      border-radius: calc(20 * var(--u));
+      color: #234f80;
+      background: #dfebf8;
+      font-size: calc(12.5 * var(--u));
+    }
+
+    .links { gap: calc(8 * var(--u)); color: #415d78; font-size: calc(12 * var(--u)); }
+    .links li + li::before { content: "·"; padding-right: calc(8 * var(--u)); color: #537eab; }
+
+    .docker { border-color: #9fbad7; border-radius: calc(14 * var(--u)); background: #f1f6fc; }
+    .docker > .group-title { top: calc(14 * var(--u)); left: calc(20 * var(--u)); }
+    .bench { background: #e6f0fa; border-color: #abc4e0; }
+    .site { background: #f9fbfe; }
+    .config, .services { background: #fbfdff; }
+    .services > .group-title { max-width: calc(190 * var(--u)); }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 calc(8 * var(--u));
+      text-align: center;
+    }
+
+    .card h2, .card h3, .card strong { font-size: calc(15 * var(--u)); line-height: 1.15; }
+    .card p, .card small { margin-top: calc(3 * var(--u)); color: #435e77; font-size: calc(12 * var(--u)); }
+    .card code { color: inherit; font-size: calc(12 * var(--u)); }
+    .web { flex-direction: row; gap: calc(8 * var(--u)); color: #164777; background: #fff; }
+    .web small { margin: 0; }
+
+    .site-bar { display: flex; justify-content: space-between; align-items: center; }
+    .site-bar h3 { font-size: calc(15 * var(--u)); }
+    .site-bar code { font-size: calc(14 * var(--u)); color: #23588f; }
+    .stack { gap: calc(6 * var(--u)); }
+    .chip { padding: calc(3 * var(--u)) calc(9 * var(--u)); font-size: calc(12 * var(--u)); font-weight: 650; }
+
+    .app { background: #d9eef9; border-color: #a7ccdf; padding: calc(12 * var(--u)) calc(13 * var(--u)); }
+    .app-head { display: flex; align-items: baseline; justify-content: space-between; }
+    .app h3 { color: #153f62; font-size: calc(20 * var(--u)); letter-spacing: -.02em; }
+    .app code { color: #275676; font-size: calc(13 * var(--u)); }
+    .modules {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: calc(7 * var(--u));
+      margin-top: calc(9 * var(--u));
+    }
+
+    .modules li {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(64 * var(--u));
+      padding: calc(5 * var(--u));
+      text-align: center;
+      background: #f7fcff;
+      border: 1px solid #b6d6e9;
+      border-radius: calc(7 * var(--u));
+      font-size: calc(12.5 * var(--u));
+      font-weight: 650;
+      line-height: 1.25;
+    }
+
+    .assistant { padding: calc(8 * var(--u)) calc(13 * var(--u)); background: #e0f3ed; border-color: #acd5c7; }
+    .assistant h3 { color: #185a4f; font-size: calc(16 * var(--u)); }
+    .assistant .links { margin-top: calc(5 * var(--u)); color: #245e55; }
+    .assistant .links li + li::before { color: #397e71; }
+
+    .queue { background: #f0ebfa; border-color: #cfc3e9; }
+    .realtime { background: #ecf5fd; }
+    .cache, .database { background: #fcf5df; border-color: #e0cd95; }
+    .database { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(15 * var(--u)); padding: 0 calc(15 * var(--u)); }
+    .database h3 { font-size: calc(17 * var(--u)); }
+    .service-note { color: #4a6580; font-size: calc(11.5 * var(--u)); line-height: 1.25; text-align: center; }
+    .storage-items { gap: calc(8 * var(--u)); }
+    .storage-items li {
+      flex: 1;
+      background: #fffdf6;
+      border: 1px solid #e6d6a8;
+      border-radius: calc(7 * var(--u));
+      padding: calc(8 * var(--u)) calc(6 * var(--u));
+      text-align: center;
+      font-size: calc(12 * var(--u));
+      font-weight: 650;
+    }
+
+    .external { background: #f2ecfa; border-color: #d3c3e8; }
+    .external h2 { color: #523477; }
+    .legend { gap: calc(22 * var(--u)); justify-content: flex-end; color: #41607c; font-size: calc(12 * var(--u)); }
+    .legend li { display: flex; align-items: center; gap: calc(7 * var(--u)); }
+    .legend span { width: calc(30 * var(--u)); border-top: 2px solid #3e73ac; }
+    .legend .dashed { border-top-style: dashed; border-color: #637e9b; }
+
+    .connections { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .connections path.edge { fill: none; stroke: #3e73ac; stroke-width: 1.8; stroke-linejoin: round; marker-end: url(#arrow); }
+    .connections path.primary { stroke: #2767a6; stroke-width: 2.4; }
+    .connections path.setting { stroke: #637e9b; stroke-dasharray: 5 4; marker-end: url(#setting-arrow); }
+    .connections path.rag-flow { stroke: #287265; marker-end: url(#rag-arrow); }
+    .connections text {
+      font-size: 12px;
+      font-weight: 650;
+      fill: #325779;
+      stroke: #f1f6fc;
+      stroke-width: 4px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+    }
+
+    .connections text.rag-label { fill: #245e55; stroke: #fff; }
+
+    @media (max-width: 650px) { .scroller { padding: 12px; } }
+
+    @page { size: A4 landscape; margin: 7mm; }
+    @media print {
+      :root { background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .scroller { overflow: visible; padding: 0; }
+      .frame { min-width: 0; max-width: 274mm; }
+      .diagram { box-shadow: none; border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="scroller" aria-label="Sơ đồ kiến trúc Frappe">
+    <div class="frame">
+      <article class="diagram">
+        <section class="position panel interface" style="--x:344; --y:30; --w:672; --h:104" aria-labelledby="interface-title">
+          <h2 id="interface-title">Trình duyệt · Frappe Desk</h2>
+          <ul class="roles" aria-label="Vai trò">
+            <li>Cán bộ xử lý</li><li>Người xác minh</li><li>Lãnh đạo</li><li>Tài chính</li>
+          </ul>
+          <ul class="links" aria-label="Màn hình chính">
+            <li>Công việc của tôi</li><li>Hàng đợi xác minh</li><li>Phân nhóm đối tượng</li><li>Báo cáo tài chính</li><li>Trợ lý chính sách</li>
+          </ul>
+        </section>
+
+        <section class="position panel docker" style="--x:28; --y:172; --w:1304; --h:596" aria-labelledby="docker-title">
+          <h2 id="docker-title" class="group-title panel-title">Docker Compose · môi trường phát triển</h2>
+
+          <section class="position panel config" style="--x:20; --y:82; --w:232; --h:276" aria-labelledby="config-title">
+            <h3 id="config-title" class="group-title panel-title">Cấu hình và vận hành</h3>
+            <div class="position card" style="--x:14; --y:42; --w:202; --h:50">
+              <strong>Bench CLI</strong><small>Khởi động, nâng cấp site</small>
+            </div>
+            <div class="position card" style="--x:14; --y:101; --w:202; --h:50">
+              <strong><code>common_site_config.json</code></strong><small>Cấu hình chung của Bench</small>
+            </div>
+            <div class="position card" style="--x:14; --y:160; --w:202; --h:50">
+              <strong><code>site_config.json</code></strong><small>Cấu hình riêng của site</small>
+            </div>
+          </section>
+
+          <section class="position panel bench" style="--x:275; --y:48; --w:754; --h:412" aria-labelledby="bench-title">
+            <h3 id="bench-title" class="group-title panel-title">Frappe Bench · VS Code Dev Container</h3>
+            <div class="position card web" style="--x:239; --y:45; --w:276; --h:37">
+              <strong>Frappe Web</strong><small>HTTP · cổng 8000</small>
+            </div>
+
+            <section class="position panel site" style="--x:19; --y:103; --w:716; --h:295" aria-labelledby="site-title">
+              <div class="position site-bar" style="--x:16; --y:10; --w:682; --h:28">
+                <h3 id="site-title">Site <code>development.localhost</code></h3>
+                <ul class="stack" aria-label="Nền tảng">
+                  <li class="chip">Frappe Framework</li><li class="chip">ERPNext v16</li>
+                </ul>
+              </div>
+
+              <section class="position panel app" style="--x:17; --y:55; --w:682; --h:223" aria-labelledby="app-title">
+                <div class="app-head"><h3 id="app-title">Ứng dụng An sinh xã hội</h3><code>social_welfare</code></div>
+                <ul class="modules" aria-label="Khối chức năng">
+                  <li>Hộ gia đình<br>và công dân</li>
+                  <li>Phân loại<br>và xác minh</li>
+                  <li>Chính sách<br>và chương trình</li>
+                  <li>Rà soát<br>và phê duyệt</li>
+                  <li>Chi trả<br>và báo cáo</li>
+                </ul>
+                <section class="position panel assistant" style="--x:12; --y:151; --w:656; --h:59" aria-labelledby="assistant-title">
+                  <h3 id="assistant-title">Trợ lý chính sách</h3>
+                  <ul class="links" aria-label="Chức năng của trợ lý">
+                    <li>Tra cứu ERP theo quyền</li><li>Hỏi đáp văn bản có trích nguồn</li><li>Đối chiếu chính sách ERP với tài liệu</li>
+                  </ul>
+                </section>
+              </section>
+            </section>
+          </section>
+
+          <section class="position panel services" style="--x:1052; --y:48; --w:232; --h:412" aria-labelledby="services-title">
+            <h3 id="services-title" class="group-title panel-title">Tác vụ nền và cập nhật</h3>
+            <div class="position card" style="--x:16; --y:48; --w:200; --h:46">
+              <strong>Scheduler</strong><small>Lập lịch tác vụ</small>
+            </div>
+            <div class="position card queue" style="--x:16; --y:131; --w:200; --h:48">
+              <strong>Redis Queue</strong><small>Hàng đợi công việc</small>
+            </div>
+            <div class="position card" style="--x:16; --y:218; --w:200; --h:52">
+              <strong>Worker</strong><small>Xử lý tác vụ nền</small>
+            </div>
+            <p class="position service-note" style="--x:16; --y:283; --w:200; --h:37">
+              Scheduler, Worker và Socket.IO<br>chạy trong Dev Container
+            </p>
+            <div class="position card realtime" style="--x:16; --y:327; --w:200; --h:59">
+              <strong>Socket.IO · cổng 9000</strong><small>Cập nhật trực tiếp</small>
+            </div>
+          </section>
+
+          <section class="position card cache" style="--x:20; --y:500; --w:220; --h:73" aria-labelledby="cache-title">
+            <h3 id="cache-title">Redis Cache</h3><p>Bộ nhớ đệm của Frappe</p>
+          </section>
+
+          <section class="position panel database" style="--x:339; --y:500; --w:640; --h:73" aria-labelledby="database-title">
+            <h3 id="database-title">MariaDB</h3>
+            <ul class="storage-items">
+              <li>Dữ liệu nghiệp vụ và DocType</li><li>Tài liệu, đoạn văn, vector RAG</li>
+            </ul>
+          </section>
+        </section>
+
+        <section class="position card external" style="--x:48; --y:790; --w:220; --h:54" aria-labelledby="external-title">
+          <h2 id="external-title">Gemini API</h2><p>Dịch vụ bên ngoài Docker</p>
+        </section>
+
+        <ul class="position legend" style="--x:708; --y:802; --w:604; --h:28" aria-label="Chú giải đường nối">
+          <li><span aria-hidden="true"></span>Luồng xử lý hoặc dữ liệu</li>
+          <li><span class="dashed" aria-hidden="true"></span>Cấu hình</li>
+        </ul>
+
+        <svg class="connections" viewBox="0 102 1360 864" role="img" aria-label="Các đường nối trong sơ đồ">
+          <desc>Trình duyệt truy cập Frappe Web; site dùng MariaDB và Redis Cache. Ứng dụng và Scheduler đưa tác vụ vào Redis Queue để Worker xử lý. Trợ lý đọc dữ liệu từ MariaDB và gọi Gemini. Socket.IO gửi cập nhật cho trình duyệt.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 8 8" refX="7.3" refY="4" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse">
+              <path d="M0 0 L8 4 L0 8Z" fill="#3e73ac"/>
+            </marker>
+            <marker id="setting-arrow" viewBox="0 0 8 8" refX="7.3" refY="4" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse">
+              <path d="M0 0 L8 4 L0 8Z" fill="#637e9b"/>
+            </marker>
+            <marker id="rag-arrow" viewBox="0 0 8 8" refX="7.3" refY="4" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse">
+              <path d="M0 0 L8 4 L0 8Z" fill="#287265"/>
+            </marker>
+          </defs>
+
+          <!-- Giao diện và cấu hình -->
+          <path class="edge primary" d="M680 236 V367"/>
+          <text x="693" y="305">Truy cập web</text>
+          <path class="edge primary" d="M680 406 V483"/>
+          <path class="edge setting" d="M266 425 H291 V389 H304"/>
+          <path class="edge setting" d="M266 483 H293 V449 H323"/>
+          <path class="edge setting" d="M266 543 H323"/>
+
+          <!-- Lập lịch, xử lý tài liệu và cập nhật giao diện -->
+          <path class="edge" d="M1199 420 V454"/>
+          <path class="edge" d="M1199 503 V541"/>
+          <path class="edge" d="M1024 614 H1050 V477 H1098"/>
+          <text x="1010" y="618" text-anchor="end">Xếp hàng lập chỉ mục tài liệu</text>
+          <path class="edge" d="M1098 568 H1070 V758 H954 V774"/>
+          <path class="edge" d="M1299 680 H1320 V252 H939 V236"/>
+
+          <!-- Dữ liệu và Gemini -->
+          <path class="edge" d="M304 659 H159 V774"/>
+          <path class="edge" d="M555 706 V774"/>
+          <path class="edge rag-flow" d="M840 694 V774"/>
+          <path class="edge rag-flow" d="M355 674 H293 V919 H268"/>
+          <text class="rag-label" x="305" y="923">Tạo embedding và câu trả lời</text>
+        </svg>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

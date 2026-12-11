@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "3c1eda87-cb87-44c1-9a74-f58187f02227",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/mac/Desktop/CSHTTT/.archify/architecture-an-sinh-tong-quat-20261210-151445/candidate.json",
+  "output": "/Users/mac/Desktop/CSHTTT/.archify/architecture-an-sinh-tong-quat-20261210-151445/an-sinh-tong-quat.html",
+  "specification": {
+    "sha256": "b904831d898cb4c04f76b0c70b15f6ca971baae26a3fb914ee3474ebe761d1ac",
+    "bytes": 7256
+  },
+  "artifact": {
+    "sha256": "19e69a44c4ac7d107081e5021e69a2ac1c302cafdaadfc9dcd14588774ec7d25",
+    "bytes": 967313
+  }
+}

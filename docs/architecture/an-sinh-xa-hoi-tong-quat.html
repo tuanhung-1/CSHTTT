@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiến trúc hệ thống an sinh xã hội cấp phường</title>
+  <style>
+    html, body { margin: 0; background: #fff }
+    main { margin-inline: auto; max-width: 1920px }
+    main > svg { display: block; width: 100%; height: auto }
+    @media (max-width: 900px) { main { min-width: 900px } }
+    @page { size: 16in 9in; margin: 0 }
+    @media print {
+      main { min-width: 0; max-width: none; width: 16in; break-inside: avoid }
+      main > svg { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+    }
+  </style>
+</head>
+<body>
+<main>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="so-do-title so-do-desc" lang="vi">
+<title id="so-do-title">Kiến trúc tổng quát hệ thống an sinh xã hội cấp phường</title>
+<desc id="so-do-desc">Bốn tầng kiến trúc. Bốn vai trò dùng ERPNext và Frappe Desk. Tầng xử lý dùng Python phía máy chủ. Hỗ trợ hàng loạt qua bộ xét điều kiện, xác minh, phê duyệt và xác nhận chi. Trợ lý AI tra cứu theo quyền và kết nối Gemini khi có cấu hình. MariaDB lưu dữ liệu nghiệp vụ và chỉ mục RAG. Frappe File lưu tệp nguồn. Redis cache lưu tạm ngữ cảnh trợ lý.</desc>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="7" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 3.5 L0 7Z" fill="#49576b"/></marker>
+  <marker id="arrow-blue" markerWidth="8" markerHeight="7" refX="8" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 3.5 L0 7Z" fill="#245ca4"/></marker>
+  <symbol id="icon-residents" viewBox="0 0 24 24">
+    <circle cx="9" cy="8" r="2.5"/><path d="M3.5 20v-2a5.5 5.5 0 0 1 11 0v2"/>
+    <circle cx="17.5" cy="9" r="2"/><path d="M16.5 14.5a4 4 0 0 1 4 4V20"/>
+  </symbol>
+  <symbol id="icon-policy" viewBox="0 0 24 24">
+    <path d="M6 3.5h9l3 3V20H6zM15 3.5V7h3M9 11h6M9 14h6M9 17h4"/>
+  </symbol>
+  <symbol id="icon-program" viewBox="0 0 24 24">
+    <rect x="3.5" y="5" width="17" height="15" rx="2"/>
+    <path d="M7 3.5v3M17 3.5v3M3.5 9h17m-11.5 5 2 2 4-4"/>
+  </symbol>
+  <symbol id="icon-approval" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.5"/><path d="m8 12 2.5 2.5 5-5"/>
+  </symbol>
+  <symbol id="icon-ai" viewBox="0 0 24 24">
+    <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 17v4m-2-2h4M4 3v3M2.5 4.5h3"/>
+  </symbol>
+  <symbol id="icon-desktop" viewBox="0 0 24 24">
+    <rect x="2.5" y="3.5" width="19" height="13" rx="1.5"/><path d="M12 16.5v4M8 20.5h8"/>
+  </symbol>
+  <symbol id="icon-database" viewBox="0 0 24 24">
+    <ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>
+  </symbol>
+</defs>
+<style>
+  text {font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;fill:#14243b}
+  .title {font-size:34px;font-weight:750;letter-spacing:-.35px}
+  .layer {font-size:20px;font-weight:730}
+  .number {font-size:16px;font-weight:750;fill:#245ca4}
+  .node-title {font-size:18px;font-weight:720}
+  .panel-title {font-size:15px;font-weight:750;fill:#245ca4;letter-spacing:1px}
+  .body {font-size:16px;fill:#344359}
+  .small {font-size:14px;fill:#49576b}
+  .edge-label {font-size:14px;font-weight:610;fill:#344359;paint-order:stroke;stroke:#f5f7f9;stroke-width:5px;stroke-linejoin:round}
+  .blue-label {font-size:14px;font-weight:650;fill:#245ca4;paint-order:stroke;stroke:#f5f7f9;stroke-width:5px;stroke-linejoin:round}
+  .band {fill:#f5f7f9;stroke:#dce2e9;stroke-width:1.2px}
+  .pill {fill:#eaf1fa}
+  .icon-tile {fill:#dceafb;stroke:#b9d2ef;stroke-width:1px}
+  .icon-art {fill:none;stroke:#245ca4;stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round}
+  .card {fill:#fff;stroke:#bfc9d5;stroke-width:1.35px}
+  .emphasis {fill:#edf4fc;stroke:#245ca4;stroke-width:1.6px}
+  .panel {fill:#fff;stroke:#6284ad;stroke-width:1.7px}
+  .system-card {fill:#f1f6fc;stroke:#7795bb;stroke-width:1.55px}
+  .tech-card {fill:#eaf2fc;stroke:#6284ad;stroke-width:1.65px}
+  .block-title {fill:#17447c}
+  .tech-title {font-size:20px;font-weight:750;fill:#17447c}
+  .tech-detail {font-size:16px;font-weight:700;fill:#17447c}
+  .app-name {font-size:14px;font-weight:740;fill:#17447c}
+  .subcard {fill:#f5f7f9;stroke:#c8d1dc;stroke-width:1.2px}
+  .dash-card {fill:#fff;stroke:#245ca4;stroke-width:1.5px;stroke-dasharray:6 4}
+  .divider {fill:none;stroke:#dce2e9;stroke-width:1.2px}
+  .line,.blue-line,.dashed {fill:none;stroke-width:1.9px;stroke-linejoin:round;stroke-linecap:round}
+  .line {stroke:#49576b}
+  .blue-line,.dashed {stroke:#245ca4}
+  .dashed {stroke-dasharray:6 5}
+</style>
+<rect width="1920" height="1080" fill="#fff"/>
+<g transform="translate(0 70)">
+<path d="M1450 40H1501" class="line"/>
+<text x="1510" y="45" class="small" text-anchor="start">Nghiệp vụ</text>
+<path d="M1651 40H1704" class="dashed"/>
+<text x="1714" y="45" class="small" text-anchor="start">Trợ lý và RAG</text>
+<rect x="37" y="102" width="1846" height="86" rx="15" class="band"/>
+<path d="M 252 114 V 176" class="divider"/>
+<rect x="56" y="116" width="38" height="30" rx="8" class="pill"/>
+<text x="75" y="137" class="number" text-anchor="middle">01</text>
+<text x="56" y="170" class="layer" text-anchor="start">Người dùng</text>
+<rect x="37" y="202" width="1846" height="84" rx="15" class="band"/>
+<path d="M 252 214 V 274" class="divider"/>
+<rect x="56" y="216" width="38" height="30" rx="8" class="pill"/>
+<text x="75" y="237" class="number" text-anchor="middle">02</text>
+<text x="56" y="270" class="layer" text-anchor="start">Giao diện</text>
+<rect x="37" y="302" width="1846" height="433" rx="15" class="band"/>
+<path d="M 252 314 V 723" class="divider"/>
+<rect x="56" y="458" width="38" height="30" rx="8" class="pill"/>
+<text x="75" y="479" class="number" text-anchor="middle">03</text>
+<text x="56" y="512" class="layer" text-anchor="start">Ứng dụng</text>
+<text x="56" y="536" class="layer" text-anchor="start">nghiệp vụ và AI</text>
+<rect x="56" y="553" width="118" height="23" rx="6" class="pill"/>
+<text x="65" y="569" class="app-name">social_welfare</text>
+<rect x="37" y="751" width="1846" height="166" rx="15" class="band"/>
+<path d="M 252 763 V 905" class="divider"/>
+<rect x="56" y="793" width="38" height="30" rx="8" class="pill"/>
+<text x="75" y="814" class="number" text-anchor="middle">04</text>
+<text x="56" y="847" class="layer" text-anchor="start">Dữ liệu</text>
+<text x="56" y="871" class="layer" text-anchor="start">và tích hợp</text>
+<path d="M448 171V216" class="line" marker-end="url(#arrow)"/>
+<path d="M826 171V216" class="line" marker-end="url(#arrow)"/>
+<path d="M1210 171V216" class="line" marker-end="url(#arrow)"/>
+<path d="M1627 171V216" class="line" marker-end="url(#arrow)"/>
+<path d="M438 272V323" class="line" marker-end="url(#arrow)"/>
+<path d="M770 272V323" class="line" marker-end="url(#arrow)"/>
+<path d="M1104 272V323" class="line" marker-end="url(#arrow)"/>
+<text x="1118" y="298" class="edge-label">Frappe API · HTTP/HTTPS</text>
+<path d="M1566 272V323" class="line" marker-end="url(#arrow)"/>
+<path d="M1849 244H1872V520H1850" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="1846" y="480" class="blue-label" text-anchor="end">Hỏi trợ lý</text>
+<path d="M438 417V473H1104V417" class="line"/>
+<path d="M770 417V473" class="line"/>
+<text x="453" y="460" class="edge-label">Dữ liệu hồ sơ</text>
+<text x="784" y="460" class="edge-label">Quy tắc · ngày chốt</text>
+<rect x="272" y="501" width="1088" height="218" rx="12" class="panel"/>
+<rect x="1380" y="501" width="470" height="218" rx="12" class="dash-card"/>
+<path d="M510 473V546H426V572" class="blue-line" marker-end="url(#arrow-blue)"/>
+<path d="M1566 417V435H1336V545H806V572" class="line" marker-end="url(#arrow)"/>
+<path d="M309 719V781" class="line" marker-end="url(#arrow)"/>
+<text x="320" y="759" class="edge-label">Lưu nghiệp vụ</text>
+<path d="M1414 719V741H563V781" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="976" y="765" class="blue-label" text-anchor="middle">Đọc ERP và chỉ mục RAG</text>
+<path d="M1500 719V746H1300V781" class="dashed" marker-end="url(#arrow-blue)"/>
+<path d="M1705 719V781" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="1693" y="768" class="blue-label" text-anchor="end">Câu hỏi · HTTPS / JSON</text>
+<rect x="270" y="117" width="356" height="54" rx="10" class="card"/>
+<text x="448.0" y="150" class="node-title" text-anchor="middle">Cán bộ an sinh</text>
+<rect x="643" y="117" width="366" height="54" rx="10" class="card"/>
+<text x="826.0" y="150" class="node-title" text-anchor="middle">Người xác minh</text>
+<rect x="1026" y="117" width="368" height="54" rx="10" class="card"/>
+<text x="1210.0" y="150" class="node-title" text-anchor="middle">Lãnh đạo phường</text>
+<rect x="1411" y="117" width="432" height="54" rx="10" class="card"/>
+<text x="1627.0" y="150" class="node-title" text-anchor="middle">Cán bộ tài chính</text>
+<rect x="270" y="216" width="1579" height="56" rx="10" class="emphasis"/>
+<rect x="710" y="220" width="48" height="48" rx="11" class="icon-tile"/>
+<use href="#icon-desktop" x="716" y="226" width="36" height="36" class="icon-art"/>
+<text x="1059.5" y="241.0" class="tech-title" text-anchor="middle">ERPNext / Frappe Desk</text>
+<text x="1059.5" y="261.0" class="small" text-anchor="middle">Công việc · Biểu mẫu · Hàng đợi xác minh · Báo cáo · Trợ lý</text>
+<rect x="270" y="323" width="330" height="94" rx="10" class="system-card"/>
+<rect x="538" y="325" width="48" height="48" rx="11" class="icon-tile"/>
+<use href="#icon-residents" x="544" y="331" width="36" height="36" class="icon-art"/>
+<text x="286" y="351" class="node-title block-title" text-anchor="start">Hồ sơ dân cư</text>
+<text x="286" y="378" class="body" text-anchor="start">Hộ · Công dân · Phân loại hộ</text>
+<text x="286" y="398" class="body" text-anchor="start">Nhóm đối tượng · Xác minh</text>
+<rect x="616" y="323" width="312" height="94" rx="10" class="system-card"/>
+<rect x="866" y="325" width="48" height="48" rx="11" class="icon-tile"/>
+<use href="#icon-policy" x="872" y="331" width="36" height="36" class="icon-art"/>
+<text x="632" y="351" class="node-title block-title" text-anchor="start">Chính sách</text>
+<text x="632" y="378" class="body" text-anchor="start">Phiên bản có hiệu lực</text>
+<text x="632" y="398" class="body" text-anchor="start">Quy tắc xét hưởng</text>
+<rect x="944" y="323" width="320" height="94" rx="10" class="system-card"/>
+<rect x="1202" y="325" width="48" height="48" rx="11" class="icon-tile"/>
+<use href="#icon-program" x="1208" y="331" width="36" height="36" class="icon-art"/>
+<text x="960" y="351" class="node-title block-title" text-anchor="start">Chương trình hỗ trợ</text>
+<text x="960" y="378" class="body" text-anchor="start">Phiên bản áp dụng · Ngày chốt</text>
+<text x="960" y="398" class="body" text-anchor="start">Đối tượng · Mức hỗ trợ · Rà soát</text>
+<path d="M928 350H944" class="line" marker-end="url(#arrow)"/>
+<rect x="1280" y="323" width="569" height="94" rx="10" class="system-card"/>
+<rect x="1787" y="325" width="48" height="48" rx="11" class="icon-tile"/>
+<use href="#icon-approval" x="1793" y="331" width="36" height="36" class="icon-art"/>
+<text x="1296" y="351" class="node-title block-title" text-anchor="start">Phê duyệt và ghi nhận chi trả</text>
+<text x="1296" y="378" class="body" text-anchor="start">Đợt trình · Quyết định · Khoản chờ chi</text>
+<text x="1296" y="398" class="body" text-anchor="start">Xác nhận chi · Báo cáo</text>
+<g id="ho-tro-hang-loat">
+  <text x="299" y="535" class="panel-title">HỖ TRỢ HÀNG LOẠT</text>
+  <text x="585" y="539" class="app-name">Python</text>
+  <rect x="525" y="508" width="48" height="48" rx="11" class="icon-tile"/>
+  <g transform="translate(531 514) scale(1.5)" aria-label="Python">
+    <path d="M12 2c-5 0-5 2-5 4v2h5v1H5c-2.5 0-4 1.8-4 4.5S2.5 18 5 18h2v-3c0-2 1.5-3.5 3.5-3.5H16c1.8 0 3-1.3 3-3V6c0-2.3-2-4-7-4z" fill="#245ca4"/>
+    <circle cx="9" cy="5.5" r=".9" fill="#fff"/>
+    <path d="M12 22c5 0 5-2 5-4v-2h-5v-1h7c2.5 0 4-1.8 4-4.5S21.5 6 19 6h-2v3c0 2-1.5 3.5-3.5 3.5H8c-1.8 0-3 1.3-3 3V18c0 2.3 2 4 7 4z" fill="#6f9ed3"/>
+    <circle cx="15" cy="18.5" r=".9" fill="#fff"/>
+  </g>
+
+  <path d="M545 597H657" class="line" marker-end="url(#arrow)"/>
+  <text x="601" y="586" class="blue-label" text-anchor="middle">Đủ điều kiện</text>
+  <path d="M955 597H1050" class="line" marker-end="url(#arrow)"/>
+  <text x="1002.5" y="586" class="edge-label" text-anchor="middle">Đã duyệt</text>
+
+  <path d="M426 622V652" class="line" marker-end="url(#arrow)"/>
+  <path d="M426 636H664V652" class="line" marker-end="url(#arrow)"/>
+  <path d="M345 671H291V597H307" class="blue-line" marker-end="url(#arrow-blue)"/>
+
+  <rect x="307" y="572" width="238" height="50" rx="10" class="emphasis"/>
+  <text x="426" y="603" class="node-title block-title" text-anchor="middle">Xét điều kiện</text>
+  <rect x="657" y="572" width="298" height="50" rx="10" class="system-card"/>
+  <text x="806" y="603" class="node-title block-title" text-anchor="middle">Lập đợt và phê duyệt</text>
+  <rect x="1050" y="572" width="285" height="50" rx="10" class="system-card"/>
+  <text x="1192.5" y="603" class="node-title block-title" text-anchor="middle">Xác nhận chi và báo cáo</text>
+
+  <rect x="345" y="652" width="162" height="38" rx="8" class="subcard"/>
+  <text x="426" y="677" class="node-title" text-anchor="middle">Cần xác minh</text>
+  <text x="426" y="708" class="small" text-anchor="middle">Xác minh rồi rà soát lại</text>
+  <rect x="558" y="652" width="212" height="38" rx="8" class="subcard"/>
+  <text x="664" y="677" class="node-title" text-anchor="middle">Không đủ điều kiện</text>
+</g>
+<g id="tro-ly-ai">
+  <text x="1405" y="535" class="node-title block-title">Trợ lý an sinh (AI)</text>
+  <rect x="1787" y="507" width="48" height="48" rx="11" class="icon-tile"/>
+  <use href="#icon-ai" x="1793" y="513" width="36" height="36" class="icon-art"/>
+  <rect x="1405" y="572" width="203" height="72" rx="10" class="system-card"/>
+  <text x="1420" y="600" class="node-title block-title">Tra cứu tài liệu</text>
+  <text x="1420" y="624" class="tech-detail">RAG có trích dẫn</text>
+  <rect x="1620" y="572" width="205" height="72" rx="10" class="system-card"/>
+  <text x="1635" y="600" class="node-title block-title">Tra cứu ERP</text>
+  <text x="1635" y="624" class="body">Chỉ đọc theo quyền</text>
+  <text x="1405" y="678" class="body">Cán bộ có thẩm quyền quyết định</text>
+</g>
+<rect x="270" y="781" width="412" height="85" rx="10" class="tech-card"/>
+<rect x="620" y="782" width="48" height="48" rx="11" class="icon-tile"/>
+<use href="#icon-database" x="626" y="788" width="36" height="36" class="icon-art"/>
+<text x="285" y="807" class="tech-title" text-anchor="start">MariaDB</text>
+<text x="285" y="832" class="body" text-anchor="start">Dữ liệu nghiệp vụ</text>
+<text x="285" y="851" class="body" text-anchor="start">Tài liệu và vector RAG</text>
+<rect x="709" y="781" width="292" height="85" rx="10" class="tech-card"/>
+<text x="724" y="814" class="tech-title" text-anchor="start">Frappe File</text>
+<text x="724" y="840" class="body" text-anchor="start">Tài liệu riêng tư · Minh chứng</text>
+<rect x="1055" y="781" width="307" height="85" rx="10" class="tech-card"/>
+<text x="1070" y="814" class="tech-title" text-anchor="start">Redis cache</text>
+<text x="1070" y="840" class="body" text-anchor="start">Lưu tạm ngữ cảnh trợ lý</text>
+<rect x="1450" y="781" width="399" height="85" rx="10" class="tech-card"/>
+<text x="1649.5" y="823.5" class="tech-title" text-anchor="middle" dominant-baseline="middle">Gemini API</text>
+</g>
+</svg>
+</main>
+</body>
+</html>

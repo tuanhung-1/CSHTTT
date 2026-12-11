@@ -272,7 +272,9 @@ def _program_beneficiaries(question, context):
     if not is_program_beneficiary_question(question, context):
         return None
     text = plain(question)
-    codes = re.findall(r'\bCT-[A-Z0-9]+(?:-[A-Z0-9]+)*\b', question.upper())
+    citizen_codes = set(re.findall(r'(?<![\w-])(?:CD|CT)-\d+(?![\w-])', question.upper()))
+    codes = [code for code in re.findall(r'\bCT-[A-Z0-9]+(?:-[A-Z0-9]+)*\b', question.upper())
+             if code not in citizen_codes or len(re.findall(r'\bCT-[A-Z0-9]+(?:-[A-Z0-9]+)*\b', question.upper())) == 1]
     if len(set(codes)) > 1:
         raise QueryError('Bạn cho mình mã của một chương trình cần tra cứu nhé.')
     program = codes[0] if codes else (
@@ -281,6 +283,43 @@ def _program_beneficiaries(question, context):
         raise QueryError('Bạn cho mình mã chương trình cần tra cứu, ví dụ CT-CN01 nhé.')
     program = _resolve('Support Program', program)
     paid = bool(re.search(r'\b(?:da nhan|da chi tra|da huong)\b', text))
+    if citizen_codes and not paid:
+        if len(citizen_codes) != 1:
+            raise QueryError('Bạn cho mình một mã công dân cần kiểm tra nhé.')
+        citizen = _resolve('Citizen', next(iter(citizen_codes)))
+        runs = _rows('Eligibility Run', filters=[['support_program', '=', program], ['status', '=', 'COMPLETED']],
+                     fields=['name', 'started_at'], order_by='started_at desc, name desc')
+        context_value = {'doctype': 'Support Program', 'record': program}
+        if not runs:
+            return _reply(f'Chưa tìm thấy lần rà soát hoàn tất của chương trình {program} trong phạm vi bạn được xem.',
+                          _erp_context=context_value)
+        if len(runs) > 1 and (not runs[0].get('started_at') or runs[0].get('started_at') == runs[1].get('started_at')):
+            return _reply(f'Chưa xác định được lần rà soát gần nhất của {program}. Bạn cho mình mã lần rà soát nhé.',
+                          _erp_context=context_value)
+        run = runs[0]['name']
+        results = _rows('Eligibility Result', filters=[['eligibility_run', '=', run], ['citizen', '=', citizen]],
+                        fields=['name', 'result_status'])
+        if not results:
+            return _reply(f'Không tìm thấy kết quả của công dân {citizen} trong lần rà soát {run} của chương trình {program}, trong phạm vi bạn được xem.',
+                          _erp_context=context_value)
+        if len(results) != 1:
+            return _reply(f'Có nhiều kết quả của công dân {citizen} trong lần rà soát {run}; cần kiểm tra mã kết quả cụ thể.',
+                          _erp_context=context_value)
+        result = results[0]
+        status = result.get('result_status')
+        if status not in ('ELIGIBLE', 'NOT_ELIGIBLE', 'NEED_VERIFICATION'):
+            raise QueryError('Chưa xác định được trạng thái kết quả rà soát của công dân.')
+        status_label = {'ELIGIBLE': 'đủ điều kiện', 'NOT_ELIGIBLE': 'không đủ điều kiện',
+                        'NEED_VERIFICATION': 'cần xác minh'}[status]
+        intro = (f"Công dân {citizen}, chương trình {program}, lần rà soát hoàn tất gần nhất {run}: "
+                 f"{status_label} (kết quả {result['name']}).")
+        if status == 'ELIGIBLE':
+            return _reply(intro, _erp_fallback=intro, _erp_context=context_value)
+        detail = execute(Plan('Eligibility Result', action='explain', record=result['name'],
+                              child_evaluation='FAIL' if status == 'NOT_ELIGIBLE' else 'UNKNOWN'))
+        answer = intro + '\n' + detail['answer']
+        return _reply(answer, _erp_fallback=answer, _erp_context=context_value,
+                      _llm_literals=[citizen, program, run, status_label])
     if paid:
         batches = _rows('Approval Batch', filters=[['support_program', '=', program]], fields=['name'])
         records = _rows('Disbursement', filters=[['approval_batch', 'in', [r['name'] for r in batches]],
@@ -295,6 +334,11 @@ def _program_beneficiaries(question, context):
         label = {'ELIGIBLE': 'đủ điều kiện', 'NOT_ELIGIBLE': 'không đủ điều kiện',
                  'NEED_VERIFICATION': 'cần xác minh'}[status] + ' theo kết quả các lần rà soát'
     ids = sorted({row['citizen'] for row in records if row.get('citizen')})
+    if citizen_codes:
+        if len(citizen_codes) != 1:
+            raise QueryError('Bạn cho mình một mã công dân cần kiểm tra nhé.')
+        citizen = _resolve('Citizen', next(iter(citizen_codes)))
+        ids = [value for value in ids if value == citizen]
     fields = fields_for('Citizen')
     selected = ['name'] + (['full_name'] if 'full_name' in fields else [])
     citizens = _rows('Citizen', filters=[['name', 'in', ids]], fields=selected, order_by='name asc') if ids else []
@@ -450,21 +494,24 @@ def _policy_structure(question, version_name=None):
             if name in ('is_active', 'is_required'):
                 value = 'Có' if value else 'Không'
             values.append(f"{allowed[name].label or name}: {_display(value)}")
-        return '; '.join(values)
+        return values
 
     policies = _rows('Policy', filters=[['name', '=', policy_name]], fields=['name', *read_fields('Policy')])
     versions = _rows('Policy Version', filters=[['policy', '=', policy_name]],
                      fields=['name', *read_fields('Policy Version')], order_by='name asc')
     if version_name:
         versions = [version for version in versions if version['name'] == version_name]
-    lines = [f"- Chính sách {policy_name}: {describe(policies[0], 'Policy')}"]
+    lines = [f"- Chính sách {policy_name}:"]
+    lines.extend(f'- {value}' for value in describe(policies[0], 'Policy'))
+    rule_names = []
     if len(versions) > MAX_DISPLAY:
         raise QueryError('Chính sách có quá nhiều phiên bản để trình bày đầy đủ. Bạn cho mình mã phiên bản cần xem nhé.')
     if not versions:
         lines.append('- Chưa có phiên bản chính sách trong phạm vi bạn được xem.')
     from social_welfare.policy_comparison import _child_values
     for version in versions:
-        lines.append(f"- Phiên bản {version['name']}: {describe(version, 'Policy Version', ('policy',))}")
+        lines.append(f"- Phiên bản {version['name']}:")
+        lines.extend(f'- {value}' for value in describe(version, 'Policy Version', ('policy',)))
         rules = _rows('Policy Rule', filters=[['policy_version', '=', version['name']]],
                       fields=['name', *read_fields('Policy Rule')], order_by='name asc')
         if len(rules) > MAX_DISPLAY:
@@ -473,6 +520,7 @@ def _policy_structure(question, version_name=None):
             lines.append(f"- Phiên bản {version['name']} chưa có quy tắc trong phạm vi bạn được xem.")
         for rule in rules:
             details = describe(rule, 'Policy Rule', ('policy_version',))
+            rule_names.append(rule['name'])
             parent = frappe.get_doc('Policy Rule', rule['name'])
             parent.check_permission('read')
             for table, field, label, doctype, title in (
@@ -481,7 +529,7 @@ def _policy_structure(question, version_name=None):
             ):
                 values = _child_values(parent, table, field)
                 if values is None:
-                    details += f'; {label}: không có quyền xem'
+                    details.append(f'{label}: không có quyền xem')
                 elif values:
                     available = fields_for(doctype)
                     if frappe.has_permission(doctype, 'read') and title in available:
@@ -494,12 +542,12 @@ def _policy_structure(question, version_name=None):
                             parts = [str(item[name]) for name in extra if item.get(name)]
                             names[item['name']] = ', '.join(_display(part) for part in parts)
                         values = [f"{value} ({names[value]})" if names.get(value) else value for value in values]
-                    details += f"; {label}: {', '.join(values)}"
-            lines.append(f"- Quy tắc {rule['name']} của {version['name']}: {details}")
+                    details.append(f"{label}: {', '.join(values)}")
+            lines.append(f"- Quy tắc {rule['name']} của {version['name']}:")
+            lines.extend(f'- {value}' for value in details)
     answer = '\n'.join(lines)
-    return _reply(answer, _erp_fallback=answer, _list_size=len(lines),
-                  _llm_literals=[policy_name, *(v['name'] for v in versions),
-                                 *(line.split(':', 1)[0][2:] for line in lines[1:] if line.startswith('- Quy tắc '))],
+    return _reply(answer, _erp_fallback=answer, _list_size=len(lines), _grouped_structure=True,
+                  _llm_literals=[policy_name, *(v['name'] for v in versions), *rule_names],
                   _erp_context={'doctype': 'Policy', 'record': policy_name})
 
 
@@ -748,7 +796,7 @@ def validate_plan(data):
     if (not isinstance(p.fields, list) or len(p.fields) > 15 or any(not isinstance(f, str) for f in p.fields)
             or not all(isinstance(v, str) for v in (p.metric, p.group_by, p.order_by))):
         raise QueryError('Danh sách trường tra cứu không hợp lệ.')
-    if p.child_evaluation not in ('', 'UNKNOWN') or (p.child_evaluation and (p.doctype != 'Eligibility Result' or p.action != 'explain')):
+    if p.child_evaluation not in ('', 'UNKNOWN', 'FAIL') or (p.child_evaluation and (p.doctype != 'Eligibility Result' or p.action != 'explain')):
         raise QueryError('Điều kiện lọc chi tiết không hợp lệ.')
     allowed = fields_for(p.doctype)
     for name in [*p.fields, *([p.metric] if p.metric else []), *([p.group_by] if p.group_by else []), p.order_by or 'name']:
@@ -998,27 +1046,45 @@ def execute(plan):
         metadata['_list_size'] = list_size
     if not rows:
         return _reply(f'Không tìm thấy bản ghi phù hợp ({scope}). Điều này không khẳng định hồ sơ không tồn tại ngoài phạm vi bạn được xem.', **metadata)
-    if (p.doctype == 'Household Classification' and p.action == 'list'
-            and len(p.references) == 1 and p.references[0]['doctype'] == 'Household'
-            and set(p.fields) == set(CLASSIFICATION_HISTORY_FIELDS)):
+    if p.doctype == 'Household Classification' and p.action in ('list', 'detail') and len(selected) > 2:
         parts = []
         for row in rows[:p.limit]:
-            entry = (f"Kỳ {_display(row.get('period'))}, hộ {row['household']} "
-                     f"được xếp loại {_display(row.get('classification'))}")
-            if row.get('is_legacy'):
-                entry += ' (dữ liệu cũ, chưa rõ thời gian hiệu lực)'
-            else:
-                entry += f" (từ {_display(row.get('valid_from'))} đến {_display(row.get('valid_to'))})"
-            if row.get('is_void'):
-                entry += ' — đã hủy hiệu lực'
-            parts.append(entry + '.')
-        summary = '\n'.join('- ' + part for part in parts) if list_size > 1 else parts[0]
+            parts.append(f"- Phân loại hộ {row['name']}:")
+            for name in selected:
+                if name == 'name' or row.get(name) in (None, ''):
+                    continue
+                if name == 'is_legacy':
+                    value = 'dữ liệu cũ, cần kiểm tra' if row[name] else 'Không'
+                elif name == 'is_void':
+                    value = 'đã hủy hiệu lực' if row[name] else 'Không'
+                else:
+                    value = _display(row[name])
+                parts.append(f"- {(allowed[name].label if allowed[name] else name) or name}: {value}")
         if len(rows) > p.limit:
-            summary = f'Đang hiển thị {p.limit} trong số {len(rows)} kỳ.\n' + summary
-        return _reply(summary, _erp_fallback=summary, **metadata)
+            parts.append(f'- Đang hiển thị {p.limit} trong số {len(rows)} kỳ.')
+        summary = '\n'.join(parts)
+        metadata['_erp_fallback'] = summary
+        metadata['_list_size'] = len(parts)
+        metadata['_llm_literals'] = [row['name'] for row in rows[:p.limit]]
+        metadata['_grouped_structure'] = True
+        return _reply(summary, **metadata)
     if p.doctype == 'Household' and p.action == 'detail' and p.record and not p.fields and len(rows) == 1:
-        summary = _household_summary(rows[0])
-        return _reply(summary, _erp_fallback=summary, _llm_literals=[rows[0]['name']], **metadata)
+        row = rows[0]
+        details = [f"- Hộ gia đình {row['name']}:"]
+        for name, label in (('head_name', 'Chủ hộ'), ('member_count', 'Số thành viên'), ('address', 'Địa chỉ')):
+            if row.get(name) not in (None, ''):
+                details.append(f'- {label}: {_display(row[name])}')
+        group = row.get('residential_group') or row.get('residential_group_ref')
+        if group:
+            details.append(f'- Tổ dân phố: {_display(group)}')
+        if row.get('average_income') is not None:
+            income = Decimal(str(row['average_income']))
+            whole, _, fraction = format(income, ',f').partition('.')
+            amount = whole.replace(',', '.') + (',' + fraction.rstrip('0') if fraction.rstrip('0') else '')
+            details.append(f'- Thu nhập bình quân: {amount} đồng/người/tháng')
+        summary = '\n'.join(details)
+        return _reply(summary, _erp_fallback=summary, _llm_literals=[row['name']],
+                      _list_size=len(details), _grouped_structure=True, **metadata)
     if p.action == 'count':
         return _reply(f'Có {len(rows)} bản ghi phù hợp ({scope}).', **metadata)
     if p.action in ('sum', 'avg', 'min', 'max'):
@@ -1069,6 +1135,17 @@ def execute(plan):
     for row in rows[:p.limit]:
         parts = [f"{(allowed[name].label if allowed[name] else name) or name}: {_display(row.get(name))}" for name in selected if name != 'name']
         lines.append(f"- {row['name']}: " + '; '.join(parts))
+    if (p.doctype == 'Support Program' and p.record and len(rows) == 1
+            and p.action in ('list', 'detail') and len(selected) > 2):
+        row = rows[0]
+        details = [f"- {(allowed[name].label if allowed[name] else name) or name}: {_display(row[name])}"
+                   for name in selected if name not in ('name', 'code') and row.get(name) not in (None, '')]
+        if details:
+            answer = f"Chương trình hỗ trợ {row['name']}:\n" + '\n'.join(details)
+            metadata['_erp_fallback'] = answer
+            metadata['_list_size'] = len(details)
+            metadata['_llm_literals'] = [row['name']]
+            return _reply(answer, **metadata)
     if p.doctype == 'Policy Version' and len(rows) == 1 and p.action in ('list', 'detail') and len(selected) > 2:
         row = rows[0]
         details = [f"- {(allowed[name].label if allowed[name] else name) or name}: {_display(row.get(name))}"
@@ -1099,8 +1176,9 @@ def execute(plan):
         for item in details[:MAX_DISPLAY]:
             lines.append('  ' + '; '.join(f'{child_meta.get_field(name).label or name}: {_display(item.get(name))}' for name in visible))
         if not details:
-            lines.append('Không có điều kiện chưa đủ dữ kiện trong kết quả này.' if p.child_evaluation
-                         else 'Chưa có dữ liệu chi tiết được ghi nhận.')
+            lines.append({'UNKNOWN': 'Không có điều kiện chưa đủ dữ kiện được ghi nhận trong kết quả này.',
+                          'FAIL': 'Không có chi tiết điều kiện không đạt được ghi nhận trong kết quả này.'}.get(
+                              p.child_evaluation, 'Chưa có dữ liệu chi tiết được ghi nhận.'))
         if len(details) > MAX_DISPLAY:
             lines.append(f'Chỉ hiển thị {MAX_DISPLAY} dòng chi tiết đầu tiên.')
         if p.doctype == 'Approval Batch':

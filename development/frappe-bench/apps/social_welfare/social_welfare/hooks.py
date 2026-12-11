@@ -47,7 +47,7 @@ app_include_js = [
 	"/assets/social_welfare/js/ward_classification.js?v=20261205-classification-file",
 	"/assets/social_welfare/js/ward_records.js?v=20261205-policy-rule-vi",
 	"/assets/social_welfare/js/ward_shell.js?v=20261209-screening-groups",
-	"/assets/social_welfare/js/ward_chat.js?v=20261210-policy-comparison",
+	"/assets/social_welfare/js/ward_chat.js?v=20261212-policy-suggestions",
 ]
 
 # include js, css files in header of web template

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiến trúc Frappe Bench &amp; Multi-site</title>
+  <style>
+    html, body { margin: 0; background: #fff }
+    main { max-width: 1920px; margin-inline: auto }
+    main > svg { display: block; width: 100%; height: auto }
+    @media (max-width: 880px) { main { min-width: 880px } }
+    @page { size: 16in 9in; margin: 0 }
+    @media print {
+      main { min-width: 0; max-width: none; width: 16in; break-inside: avoid }
+      main > svg { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+    }
+  </style>
+</head>
+<body>
+<main>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-labelledby="title desc" lang="vi">
+<title id="title">Kiến trúc Frappe Bench &amp; Multi-site</title>
+<desc id="desc">Một Frappe Bench dùng chung mã nguồn và tiến trình, phân giải mỗi yêu cầu đến site tương ứng. Dự án có site development.localhost. Site B dùng để minh họa. Mỗi site có cấu hình, tệp và cơ sở dữ liệu riêng. Redis giữ hàng đợi và bộ nhớ đệm. Worker Python cắt đoạn tài liệu RAG, dùng Gemini tạo vector và ghi chỉ mục vào cơ sở dữ liệu của site.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#43536a"/></marker>
+  <marker id="arrow-blue" markerWidth="9" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#245ca4"/></marker>
+</defs>
+<style>
+  text { font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif; fill:#14243b }
+  .title { font-size:36px; font-weight:750; letter-spacing:-.5px }
+  .subtitle { font-size:19px; fill:#46556b }
+  .heading { font-size:21px; font-weight:750; fill:#17447c }
+  .card-title { font-size:20px; font-weight:730; fill:#17447c }
+  .body { font-size:16px; fill:#344359 }
+  .small,.edge-label,.wire-label { font-size:14px; fill:#43536a }
+  .edge-label,.wire-label { font-weight:650; paint-order:stroke; stroke:#f5f7fa; stroke-width:4px; stroke-linejoin:round }
+  .wire-label { fill:#245ca4 }
+  .eyebrow { font-size:14px; font-weight:730; letter-spacing:1px; fill:#245ca4 }
+  .badge-text { font-size:13px; font-weight:700; fill:#17447c }
+  .frame { fill:#f5f7fa; stroke:#a8b8cb; stroke-width:1.6px }
+  .services { fill:#f5f7fa; stroke:#d4dee9; stroke-width:1.35px }
+  .card { fill:#fff; stroke:#bdc9d7; stroke-width:1.4px }
+  .primary { fill:#eaf2fc; stroke:#6284ad; stroke-width:1.65px }
+  .badge { fill:#eaf2fc }
+  .rule { stroke:#d5dfea; stroke-width:1.3px }
+  .line,.dashed,.bridge { fill:none; stroke-width:2px; stroke-linecap:round; stroke-linejoin:round }
+  .line { stroke:#43536a }
+  .dashed { stroke:#245ca4; stroke-dasharray:7 5 }
+  .bridge { stroke:#f5f7fa; stroke-width:7px }
+</style>
+<rect width="1920" height="1080" fill="#fff"/>
+<text x="44" y="53" class="title" text-anchor="start">Kiến trúc Frappe Bench &amp; Multi-site</text>
+<text x="46" y="83" class="subtitle" text-anchor="start">Dự án An sinh xã hội cấp phường · Môi trường phát triển</text>
+<path d="M1248 46H1296" class="line"/>
+<text x="1305" y="51" class="small" text-anchor="start">HTTP · Dữ liệu</text>
+<path d="M1453 46H1501" class="dashed"/>
+<text x="1511" y="51" class="small" text-anchor="start">Tác vụ nền · Realtime · Tích hợp</text>
+<rect x="44" y="184" width="1486" height="632" rx="17" class="frame"/>
+<rect x="1556" y="184" width="320" height="632" rx="17" class="services"/>
+<rect x="44" y="856" width="1832" height="170" rx="17" class="frame"/>
+<text x="65" y="215" class="heading" text-anchor="start">FRAPPE BENCH</text>
+<text x="1575" y="215" class="heading" text-anchor="start">Dịch vụ kết nối</text>
+<text x="65" y="889" class="heading" text-anchor="start">MariaDB Server</text>
+<text x="396" y="889" class="body" text-anchor="start">Cơ sở dữ liệu riêng cho từng site</text>
+<path d="M245 163V244" class="line" marker-end="url(#arrow)"/>
+<text x="260" y="234" class="edge-label" text-anchor="start">HTTP</text>
+<path d="M416 133H936V244" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="655" y="123" class="wire-label" text-anchor="start">Realtime · WebSocket</text>
+<path d="M420 282H452" class="line" marker-end="url(#arrow)"/>
+<path d="M606 322V350H285V390" class="line" marker-end="url(#arrow)"/>
+<path d="M606 350H743V390" class="line" marker-end="url(#arrow)"/>
+<text x="296" y="379" class="edge-label" text-anchor="start">development.localhost</text>
+<text x="754" y="379" class="edge-label" text-anchor="start">Host minh họa</text>
+<path d="M388 244V227H1545V268H1576" class="bridge"/>
+<path d="M388 244V227H1545V268H1576" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="1170" y="220" class="wire-label" text-anchor="start">Web dùng bộ nhớ đệm</text>
+<path d="M113 322V338H1515V423H1576" class="bridge"/>
+<path d="M113 322V338H1515V423H1576" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="1050" y="365" class="wire-label" text-anchor="start">Web đưa tác vụ vào hàng đợi</text>
+<path d="M1485 274H1539V389H1576" class="bridge"/>
+<path d="M1485 274H1539V389H1576" class="dashed" marker-end="url(#arrow-blue)"/>
+<path d="M1734 460V628H1516V703H1485" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="1561" y="621" class="wire-label" text-anchor="start">Worker nhận tác vụ</text>
+<path d="M109 605V625H58V945H72" class="line" marker-end="url(#arrow)"/>
+<path d="M743 605V915" class="line" marker-end="url(#arrow)"/>
+<text x="754" y="865" class="edge-label" text-anchor="start">Đọc / ghi CSDL B</text>
+<path d="M322 605V667" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="335" y="643" class="wire-label" text-anchor="start">Tệp được nạp RAG</text>
+<path d="M1090 720H755Q743 702 731 720H510" class="bridge"/>
+<path d="M1090 720H755Q743 702 731 720H510" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="814" y="712" class="wire-label" text-anchor="start">Chạy tác vụ của Site A</text>
+<path d="M322 777V915" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="335" y="843" class="wire-label" text-anchor="start">Ghi đoạn và vector</text>
+<path d="M1485 741H1576" class="dashed" marker-end="url(#arrow-blue)"/>
+<text x="1530" y="734" class="wire-label" text-anchor="middle">API</text>
+<rect x="72" y="104" width="344" height="59" rx="12" class="primary"/>
+<text x="90" y="133" class="card-title" text-anchor="start">Trình duyệt</text>
+<text x="90" y="156" class="body" text-anchor="start">Frappe Desk · ERPNext</text>
+<rect x="72" y="244" width="348" height="78" rx="12" class="primary"/>
+<text x="90" y="273" class="card-title" text-anchor="start">Frappe Web · Python</text>
+<text x="90" y="296" class="body" text-anchor="start">HTTP / API · cổng 8000</text>
+<rect x="452" y="244" width="307" height="78" rx="12" class="card"/>
+<text x="470" y="273" class="card-title" text-anchor="start">Chọn site</text>
+<text x="470" y="296" class="body" text-anchor="start">Hostname hoặc X-Frappe-Site-Name</text>
+<rect x="789" y="244" width="294" height="78" rx="12" class="card"/>
+<text x="807" y="273" class="card-title" text-anchor="start">Node.js / Socket.IO</text>
+<text x="807" y="296" class="body" text-anchor="start">Realtime theo site · cổng 9000</text>
+<rect x="1112" y="244" width="373" height="78" rx="12" class="card"/>
+<text x="1130" y="273" class="card-title" text-anchor="start">Scheduler</text>
+<text x="1130" y="296" class="body" text-anchor="start">Đưa tác vụ định kỳ vào Redis</text>
+<rect x="72" y="390" width="427" height="215" rx="12" class="card"/>
+<text x="90" y="426" class="card-title" text-anchor="start">Site A · development.localhost</text>
+<rect x="90" y="440" width="113" height="24" rx="6" class="badge"/>
+<text x="99" y="457" class="badge-text" text-anchor="start">SITE HIỆN CÓ</text>
+<text x="90" y="488" class="body" text-anchor="start">Ứng dụng nghiệp vụ: social_welfare</text>
+<path d="M90 501 H481" class="rule"/>
+<text x="90" y="528" class="body" text-anchor="start">site_config.json · Cấu hình kết nối</text>
+<text x="90" y="554" class="body" text-anchor="start">private/files/ · Tệp riêng tư</text>
+<text x="90" y="580" class="body" text-anchor="start">public/files/ · Tệp công khai</text>
+<rect x="529" y="390" width="427" height="215" rx="12" class="card"/>
+<text x="547" y="426" class="card-title" text-anchor="start">Site B</text>
+<rect x="547" y="440" width="113" height="24" rx="6" class="badge"/>
+<text x="556" y="457" class="badge-text" text-anchor="start">MINH HỌA</text>
+<text x="547" y="488" class="body" text-anchor="start">Ứng dụng được cài riêng cho site</text>
+<path d="M547 501 H938" class="rule"/>
+<text x="547" y="528" class="body" text-anchor="start">site_config.json · Cấu hình kết nối</text>
+<text x="547" y="554" class="body" text-anchor="start">private/files/ · Tệp riêng tư</text>
+<text x="547" y="580" class="body" text-anchor="start">public/files/ · Tệp công khai</text>
+<rect x="977" y="390" width="508" height="215" rx="12" class="primary"/>
+<text x="997" y="426" class="card-title" text-anchor="start">Dùng chung trong Bench</text>
+<text x="997" y="458" class="body" text-anchor="start">apps/ · Frappe, ERPNext, social_welfare</text>
+<text x="997" y="485" class="body" text-anchor="start">env/ · Môi trường Python</text>
+<text x="997" y="512" class="body" text-anchor="start">sites/apps.txt · Ứng dụng có sẵn</text>
+<text x="997" y="539" class="body" text-anchor="start">sites/assets/ · JS, CSS và hình ảnh</text>
+<text x="997" y="566" class="body" text-anchor="start">common_site_config.json · Cấu hình chung</text>
+<text x="997" y="591" class="body" text-anchor="start">Bench CLI · bench start đọc Procfile</text>
+<rect x="72" y="667" width="438" height="110" rx="12" class="primary"/>
+<text x="90" y="696" class="card-title" text-anchor="start">RAG · Site A</text>
+<text x="90" y="719" class="body" text-anchor="start">Lập chỉ mục: đọc tệp → trích chữ → cắt đoạn</text>
+<text x="90" y="740" class="body" text-anchor="start">Worker gọi Gemini để tạo vector</text>
+<text x="90" y="761" class="body" text-anchor="start">Trợ lý tra chỉ mục và gọi Gemini để trả lời</text>
+<rect x="1090" y="667" width="395" height="110" rx="12" class="primary"/>
+<text x="1108" y="696" class="card-title" text-anchor="start">Python Worker</text>
+<text x="1108" y="719" class="body" text-anchor="start">Chạy theo site của tác vụ</text>
+<text x="1108" y="740" class="body" text-anchor="start">RAG dùng hàng đợi long</text>
+<text x="793" y="797" class="small" text-anchor="start">Chỉ tài liệu đã nạp vào RAG mới được lập chỉ mục.</text>
+<rect x="1576" y="239" width="280" height="79" rx="12" class="card"/>
+<text x="1594" y="268" class="card-title" text-anchor="start">Redis Cache</text>
+<text x="1594" y="291" class="body" text-anchor="start">Bộ nhớ đệm</text>
+<rect x="1576" y="370" width="280" height="90" rx="12" class="card"/>
+<text x="1594" y="399" class="card-title" text-anchor="start">Redis Queue</text>
+<text x="1594" y="422" class="body" text-anchor="start">Hàng đợi · Kênh cho Socket.IO</text>
+<rect x="1576" y="686" width="280" height="91" rx="12" class="primary"/>
+<text x="1594" y="715" class="card-title" text-anchor="start">Gemini API</text>
+<text x="1594" y="738" class="body" text-anchor="start">Tạo vector · Trả lời</text>
+<text x="1594" y="759" class="body" text-anchor="start">Cần cấu hình API key</text>
+<rect x="72" y="915" width="427" height="83" rx="12" class="primary"/>
+<text x="90" y="944" class="card-title" text-anchor="start">CSDL A</text>
+<text x="90" y="967" class="body" text-anchor="start">Nghiệp vụ · Chỉ mục RAG của Site A</text>
+<rect x="529" y="915" width="427" height="83" rx="12" class="primary"/>
+<text x="547" y="944" class="card-title" text-anchor="start">CSDL B · Minh họa</text>
+<text x="547" y="967" class="body" text-anchor="start">Dữ liệu riêng của Site B</text>
+<text x="1000" y="947" class="body" text-anchor="start">Site A và Site B có thể dùng cùng máy chủ MariaDB.</text>
+<text x="1000" y="974" class="small" text-anchor="start">Thông tin kết nối nằm trong site_config.json của từng site.</text>
+</svg>
+</main>
+</body>
+</html>

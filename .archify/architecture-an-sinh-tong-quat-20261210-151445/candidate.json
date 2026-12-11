@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kiến trúc tổng quát hệ thống an sinh xã hội cấp phường",
+    "locale": "vi",
+    "output": ".archify/architecture-an-sinh-tong-quat-20261210-151445/an-sinh-tong-quat.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tuanhung-1/CSHTTT.git",
+      "revision": "1c889e3646417c4e633178b27fd94261139b2d33"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "roles",
+      "type": "external",
+      "label": "Người dùng theo vai trò",
+      "sublabel": "An sinh · Xác minh · Lãnh đạo · Tài chính",
+      "icon": "person",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/permissions.py", "line": 5, "end_line": 9 }]
+    },
+    {
+      "id": "desk",
+      "type": "frontend",
+      "label": "ERPNext / Frappe Desk",
+      "sublabel": "Màn hình, biểu mẫu, phân quyền",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/hooks.py", "line": 8, "end_line": 15 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/hooks.py", "line": 38, "end_line": 50 }]
+    },
+    {
+      "id": "records",
+      "type": "backend",
+      "label": "Hồ sơ dân cư",
+      "sublabel": "Hộ · Công dân · Phân loại · Xác minh",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/doctype/household/household.py", "line": 12, "end_line": 41 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/permissions.py", "line": 16, "end_line": 28 }]
+    },
+    {
+      "id": "policy",
+      "type": "backend",
+      "label": "Chính sách",
+      "sublabel": "Phiên bản · Quy tắc xét hưởng",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/doctype/policy_version/policy_version.py", "line": 8, "end_line": 31 }]
+    },
+    {
+      "id": "program",
+      "type": "backend",
+      "label": "Chương trình hỗ trợ",
+      "sublabel": "Đối tượng · Ngày chốt · Mức hỗ trợ",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/doctype/support_program/support_program.py", "line": 11, "end_line": 46 }]
+    },
+    {
+      "id": "rules",
+      "type": "backend",
+      "label": "Bộ máy xét điều kiện",
+      "sublabel": "Đủ · Không đủ · Cần xác minh",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/eligibility.py", "line": 202, "end_line": 211 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/eligibility.py", "line": 381, "end_line": 398 }]
+    },
+    {
+      "id": "approval",
+      "type": "backend",
+      "label": "Phê duyệt và chi trả",
+      "sublabel": "Lãnh đạo quyết định · Tài chính xác nhận",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/bulk.py", "line": 111, "end_line": 136 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/bulk.py", "line": 153, "end_line": 172 }]
+    },
+    {
+      "id": "assistant",
+      "type": "backend",
+      "label": "Trợ lý AI",
+      "sublabel": "Tra cứu chính sách RAG và dữ liệu ERP",
+      "explanation": "Trợ lý trả lời câu hỏi dựa trên tài liệu đã nạp hoặc dữ liệu ERP theo quyền. Quyết định đợt thuộc lãnh đạo; trạng thái chi trả do tài chính xác nhận.",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py", "line": 347, "end_line": 409 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/erp_chat.py", "line": 1, "end_line": 10 }]
+    },
+    {
+      "id": "mariadb",
+      "type": "database",
+      "label": "MariaDB",
+      "sublabel": "DocType nghiệp vụ · Tài liệu và vector RAG",
+      "sources": [{ "path": ".devcontainer/docker-compose.yml", "line": 1, "end_line": 12 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py", "line": 86, "end_line": 109 }]
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Frappe File",
+      "sublabel": "Tệp chính sách và minh chứng riêng tư",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag.py", "line": 198, "end_line": 210 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/social_welfare/doctype/policy_version/policy_version.py", "line": 18, "end_line": 21 }]
+    },
+    {
+      "id": "gemini",
+      "type": "external",
+      "label": "Gemini API",
+      "sublabel": "Sinh câu trả lời · Tạo embedding",
+      "sources": [{ "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag_helpers.py", "line": 161, "end_line": 192 }, { "path": "development/frappe-bench/apps/social_welfare/social_welfare/rag_helpers.py", "line": 224, "end_line": 243 }]
+    }
+  ],
+  "connections": [
+    { "id": "roles-desk", "from": "roles", "to": "desk", "label": "Thao tác theo quyền", "variant": "emphasis" },
+    { "id": "desk-records", "from": "desk", "to": "records", "label": "Quản lý hồ sơ" },
+    { "id": "desk-policy", "from": "desk", "to": "policy", "label": "Soạn / kích hoạt" },
+    { "id": "desk-program", "from": "desk", "to": "program", "label": "Lập chương trình" },
+    { "id": "desk-assistant", "from": "desk", "to": "assistant", "label": "Đặt câu hỏi" },
+    { "id": "records-rules", "from": "records", "to": "rules", "label": "Dữ liệu đối tượng" },
+    { "id": "policy-rules", "from": "policy", "to": "rules", "label": "Quy tắc có hiệu lực" },
+    { "id": "program-rules", "from": "program", "to": "rules", "label": "Chạy rà soát" },
+    { "id": "rules-approval", "from": "rules", "to": "approval", "label": "Kết quả để lập đợt", "variant": "emphasis" },
+    { "id": "records-db", "from": "records", "to": "mariadb", "label": "Lưu hồ sơ" },
+    { "id": "rules-db", "from": "rules", "to": "mariadb", "label": "Lưu kết quả" },
+    { "id": "approval-db", "from": "approval", "to": "mariadb", "label": "Lưu quyết định / khoản chi" },
+    { "id": "assistant-db", "from": "assistant", "to": "mariadb", "label": "Đọc dữ liệu / RAG" },
+    { "id": "assistant-files", "from": "assistant", "to": "files", "label": "Đọc tài liệu riêng tư" },
+    { "id": "assistant-gemini", "from": "assistant", "to": "gemini", "label": "Yêu cầu chat / embedding", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Luồng nghiệp vụ chính",
+      "items": ["Hồ sơ và chính sách cấp dữ liệu cho chương trình rà soát.", "Cán bộ chọn kết quả đủ điều kiện để lập đợt; lãnh đạo duyệt; tài chính xác nhận chi."]
+    },
+    {
+      "dot": "violet",
+      "title": "Phạm vi AI",
+      "items": ["AI hỗ trợ tra cứu tài liệu và dữ liệu ERP theo quyền.", "AI không tự phê duyệt hoặc thay đổi kết quả xét điều kiện."]
+    }
+  ]
+}

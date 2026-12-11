@@ -43,12 +43,30 @@ def _require_manager():
 		frappe.throw("Chỉ quản trị viên hoặc quản lý an sinh được quản lý tài liệu chung.", frappe.PermissionError)
 
 
+def _format_policy_structure(answer):
+	"""Emphasize section headings while keeping individual fields on separate lines."""
+	lines = []
+	for line in answer.splitlines():
+		line = line.strip()
+		if not line:
+			continue
+		content = re.sub(r"^[-*•]\s+", "", line).strip()
+		if re.match(r"^(?:Chính sách|Phiên bản|Quy tắc|Phân loại hộ|Hộ gia đình)\s+(?:CN|HG|PV-|PR-|HC-|H\d|HH-)[\w-]*", content, re.IGNORECASE):
+			if lines:
+				lines.append("")
+			lines.append(f"**{content.rstrip(':')}**")
+		else:
+			lines.append(f"- {content}")
+	return "\n".join(lines)
+
+
 def _naturalize_data_answer(question, result):
 	"""Return one conversational answer based on the checked ERP facts."""
 	result.pop("_erp_verified", None)
 	required = list(result.pop("_llm_literals", ()))
 	count = result.pop("_llm_count", None)
 	list_size = result.pop("_list_size", 0)
+	grouped_structure = result.pop("_grouped_structure", False)
 	query = result.get("erp_query", {})
 	if query.get("action") == "count":
 		count = query["count"]
@@ -60,6 +78,8 @@ def _naturalize_data_answer(question, result):
 	# Simple permission, clarification and count messages already work as plain prose.
 	fallback = facts if "\n" not in facts and ":" not in facts else "Mình chưa thể trả lời chính xác câu hỏi này lúc này. Bạn thử lại nhé."
 	fallback = result.pop("_erp_fallback", fallback)
+	if grouped_structure:
+		fallback = _format_policy_structure(fallback)
 	if not model.configured:
 		return {**result, "answer": fallback}
 	correction = ""
@@ -93,6 +113,10 @@ def _naturalize_data_answer(question, result):
 			and (not is_comparison or any(word in generated for word in ("tham khảo", "không thay thế", "chưa đủ căn cứ")))
 		)
 		if valid:
+			if grouped_structure:
+				expected = sum(bool(re.match(r"^- (?:Chính sách|Phiên bản|Quy tắc|Phân loại hộ|Hộ gia đình)\s+", line, re.IGNORECASE)) for line in facts.splitlines())
+				actual = sum(bool(re.match(r"^[-*•] (?:Chính sách|Phiên bản|Quy tắc|Phân loại hộ|Hộ gia đình)\s+", line, re.IGNORECASE)) for line in formatted.splitlines())
+				return {**result, "answer": _format_policy_structure(formatted) if actual == expected else fallback}
 			return {**result, "answer": formatted}
 		correction = (f"Viết đúng {list_size} mục, mỗi mục một dòng bắt đầu bằng '- '."
 		              if list_size else "Viết một đoạn trả lời thẳng câu hỏi, giữ đúng dữ kiện và giới hạn đã nêu.")
@@ -370,21 +394,107 @@ def _compare_policy(question, conversation_id=None):
 	return answer_comparison(question, model=_model(), conversation_id=conversation_id)
 
 
-def _compare_policy_configuration(question):
-	"""Compare one permission-checked ERP policy version with one indexed document."""
-	from social_welfare.erp_questions import QueryError, _policy_structure, _resolve, _rows, plain
+def _compare_program_configuration(question):
+	"""Compare a permission-checked support program with one indexed policy document."""
+	from social_welfare.erp_questions import QueryError, _resolve, _rows, fields_for, plain
 
 	text = plain(question)
-	if not (re.search(r"\b(?:erp|he thong)\b", text)
+	if not (re.search(r"\b(?:chuong trinh|support program)\b", text)
 	        and re.search(r"\b(?:rag|tai lieu|van ban)\b", text)
-	        and re.search(r"\b(?:phu hop|so sanh|doi chieu|khop|khac nhau|giong nhau)\b", text)):
+	        and re.search(r"\b(?:kiem tra|so sanh|doi chieu|phu hop|dung khong|khop)\b", text)
+	        and not (re.search(r"\b(?:cong dan|ho gia dinh)\b", text)
+	                 and not re.search(r"\b(?:truong|cau hinh)\b", text))):
+		return None
+	doc_codes = set(re.findall(r"(?<![\w-])(?:CN|HG)\d{1,4}(?![\w-])", question.upper()))
+	program_codes = set(re.findall(r"(?<![\w-])CT-[A-Z0-9]+(?:-[A-Z0-9]+)*(?![\w-])", question.upper()))
+	if len(doc_codes) != 1:
+		return {"answer": "Bạn cho mình một mã tài liệu cần đối chiếu, ví dụ CN01 nhé.", "sources": []}
+	if len(program_codes) != 1:
+		return {"answer": "Bạn cho mình mã chương trình trong ERP cần kiểm tra, ví dụ CT-CN01 nhé.", "sources": []}
+	doc_code = next(iter(doc_codes))
+	try:
+		program = _resolve('Support Program', next(iter(program_codes)))
+		permitted = fields_for('Support Program')
+		wanted = ('program_name', 'description', 'beneficiary_type', 'target_group_ref',
+		          'support_type', 'support_amount')
+		rows = _rows('Support Program', filters=[['name', '=', program]],
+		             fields=['name'] + [field for field in wanted if field in permitted])
+		if len(rows) != 1:
+			raise QueryError('Không tìm thấy chương trình trong phạm vi bạn được xem.')
+		facts = dict(rows[0])
+		facts['unreadable_fields'] = [field for field in wanted if field not in permitted]
+		links = [{'doctype': 'Support Program', 'name': program}]
+		if facts.get('target_group_ref') and frappe.has_permission('Target Group', 'read'):
+			group_fields = fields_for('Target Group')
+			groups = _rows('Target Group', filters=[['name', '=', facts['target_group_ref']]],
+			               fields=['name'] + [f for f in ('group_name', 'beneficiary_type', 'description') if f in group_fields])
+			if groups:
+				facts['target_group_details'] = dict(groups[0])
+	except QueryError as exc:
+		return {"answer": str(exc), "sources": []}
+	quoted = re.search(r'[“"]([^”"]+\.(?:pdf|docx|txt|md))[”"]', question, re.IGNORECASE)
+	params = [rf"^{re.escape(doc_code)}([^[:alnum:]]|$)"]
+	filename_filter = " AND file_name=%s" if quoted else ""
+	if quoted:
+		params.append(quoted[1])
+	documents = frappe.db.sql(
+		"SELECT name, file_name FROM sw_rag_document WHERE status='ready' AND UPPER(file_name) REGEXP %s"
+		+ filename_filter + " ORDER BY file_name, name LIMIT 11", tuple(params), as_dict=True)
+	if not documents:
+		return {"answer": f"Chưa tìm thấy tài liệu {doc_code} sẵn sàng trong RAG để so sánh.", "sources": []}
+	if len(documents) > 1:
+		names = ', '.join(doc.file_name for doc in documents[:10])
+		return {"answer": f"Có nhiều tài liệu {doc_code}. Bạn chọn tên tệp trong dấu ngoặc kép: {names}.", "sources": []}
+	chunks = frappe.db.sql(
+		"""SELECT d.name AS document, d.file_name, c.page, c.content
+		FROM sw_rag_document d JOIN sw_rag_chunk c ON c.document=d.name
+		WHERE d.name=%s ORDER BY CAST(SUBSTRING_INDEX(c.name, ':', -1) AS UNSIGNED), c.name LIMIT 41""",
+		documents[0].name, as_dict=True)
+	if not chunks:
+		return {"answer": "Tài liệu đã chọn chưa có nội dung để đối chiếu.", "sources": []}
+	if len(chunks) > 40 or sum(len(row.content) for row in chunks) > 48000:
+		return {"answer": "Tài liệu quá dài để đối chiếu đầy đủ trong một lượt.", "sources": []}
+	model = _model()
+	if not model.configured:
+		return {"answer": "Chưa cấu hình mô hình để so sánh chương trình với tài liệu.", "sources": []}
+	try:
+		answer = model.chat_program_configuration(question, facts, _source_context(chunks))
+	except RAGError:
+		return {"answer": "Chưa tạo được kết quả đối chiếu chương trình. Bạn thử lại nhé.", "sources": []}
+	sources = _cited_sources(answer, chunks)
+	if not sources:
+		return {"answer": "Chưa tạo được kết quả đối chiếu có căn cứ từ tài liệu. Bạn thử lại nhé.", "sources": []}
+	return {"answer": answer, "sources": sources, "erp_sources": links}
+
+
+def _compare_policy_configuration(question):
+	"""Compare one permission-checked ERP policy version with one indexed document."""
+	from social_welfare.erp_questions import QueryError, _policy_rule_details, _policy_structure, _resolve, _rows, plain
+
+	text = plain(question)
+	rules_only = bool(re.search(r"\b(?:doctype\s+)?quy tac\b", text)
+	                  and not re.search(r"\b(?:phien ban|chinh sach va|va chinh sach)\b", text))
+	if not (re.search(r"\b(?:erp|he thong|doctype)\b", text)
+	        and re.search(r"\b(?:rag|tai lieu|van ban)\b", text)
+	        and re.search(r"\b(?:kiem tra|phu hop|so sanh|doi chieu|khop|khac nhau|giong nhau)\b", text)
+	        and re.search(r"\b(?:chinh sach|quy tac|phien ban|doctype)\b", text)):
 		return None
 	codes = set(re.findall(r"(?<![\w-])(?:CN|HG)\d{1,4}(?![\w-])", question.upper()))
-	if len(codes) != 1:
-		return {"answer": "Bạn cung cấp một mã chính sách cần so sánh, ví dụ HG05 nhé.", "sources": []}
-	code = codes.pop()
+	if len(codes) == 1:
+		erp_code = document_code = next(iter(codes))
+	elif len(codes) == 2:
+		code_pattern = r"((?:cn|hg)\d{1,4})(?![\w-])"
+		document_matches = set(re.findall(r"\b(?:tai lieu|van ban)\s+" + code_pattern, text))
+		document_matches.update(re.findall(r"\b" + code_pattern + r"\s+(?:trong|tu|cua)\s+(?:rag|kho tai lieu)\b", text))
+		erp_matches = set(re.findall(r"\b(?:quy tac|chinh sach|doctype quy tac)\s+" + code_pattern, text))
+		erp_matches.update(re.findall(r"\b" + code_pattern + r"\s+(?:trong|tu|cua)\s+(?:erp|he thong)\b", text))
+		if len(document_matches) != 1 or len(erp_matches) != 1 or document_matches == erp_matches:
+			return {"answer": "Bạn cho biết mã chính sách hoặc quy tắc trong ERP và mã tài liệu trong RAG cần đối chiếu nhé.", "sources": []}
+		document_code, erp_code = next(iter(document_matches)).upper(), next(iter(erp_matches)).upper()
+	else:
+		return {"answer": "Bạn cho biết mã chính sách hoặc quy tắc trong ERP và mã tài liệu trong RAG cần đối chiếu nhé.", "sources": []}
 	try:
-		policy = _resolve("Policy", code)
+		policy = _resolve("Policy", erp_code)
 		versions = _rows("Policy Version", filters=[["policy", "=", policy]],
 		                 fields=["name", "version_number", "status"])
 		version_codes = set(re.findall(r"\bPV-[A-Z0-9-]+\b", question.upper()))
@@ -395,17 +505,28 @@ def _compare_policy_configuration(question):
 		            and (not number or str(v.get("version_number")) == number[1])]
 		if len(selected) != 1:
 			if not selected:
-				raise QueryError(f"Không tìm thấy phiên bản phù hợp của chính sách {code} trong phạm vi bạn được xem.")
+				raise QueryError(f"Không tìm thấy phiên bản phù hợp của chính sách {erp_code} trong phạm vi bạn được xem.")
 			choices = ", ".join(f"{v['name']} (phiên bản {v.get('version_number')})" for v in selected[:10])
-			raise QueryError(f"Chính sách {code} có nhiều phiên bản. Bạn chọn một phiên bản: {choices}.")
+			raise QueryError(f"Chính sách {erp_code} có nhiều phiên bản. Bạn chọn một phiên bản: {choices}.")
 		version = selected[0]["name"]
-		erp = _policy_structure(f"Chính sách {code} phiên bản và quy tắc trong ERP", version_name=version)
+		if rules_only:
+			erp = _policy_rule_details(f"Quy tắc {version}", {})
+			lines = erp["answer"].splitlines()
+			if not any(line.startswith("- Quy tắc ") for line in lines):
+				return {"answer": erp["answer"], "sources": []}
+			allowed = ("- Quy tắc ", "- Tên điều kiện:", "- Áp dụng cho:",
+			           "- Nhóm đối tượng:", "- Độ tuổi:", "- Phân loại hộ:")
+			lines = [line for line in lines if line.startswith(allowed)
+			         and not re.search(r"không áp dụng|không có quyền xem", line, re.IGNORECASE)]
+			erp["answer"] = "\n".join(lines)
+		else:
+			erp = _policy_structure(f"Chính sách {erp_code} phiên bản và quy tắc trong ERP", version_name=version)
 	except QueryError as exc:
 		return {"answer": str(exc), "sources": []}
 
 	model = _model()
 	quoted = re.search(r'[“"]([^”"]+\.(?:pdf|docx|txt|md))[”"]', question, re.IGNORECASE)
-	params = [rf"^{re.escape(code)}([^[:alnum:]]|$)"]
+	params = [rf"^{re.escape(document_code)}([^[:alnum:]]|$)"]
 	filename_filter = " AND file_name=%s" if quoted else ""
 	if quoted:
 		params.append(quoted[1])
@@ -413,10 +534,10 @@ def _compare_policy_configuration(question):
 		"SELECT name, file_name FROM sw_rag_document WHERE status='ready' AND UPPER(file_name) REGEXP %s"
 		+ filename_filter + " ORDER BY file_name, name LIMIT 11", tuple(params), as_dict=True)
 	if not documents:
-		return {"answer": f"Chưa tìm thấy tài liệu {code} sẵn sàng trong RAG để so sánh.", "sources": []}
+		return {"answer": f"Chưa tìm thấy tài liệu {document_code} sẵn sàng trong RAG để so sánh.", "sources": []}
 	if len(documents) > 1:
 		names = ", ".join(doc.file_name for doc in documents[:10])
-		return {"answer": f"Có nhiều tài liệu {code}. Bạn chọn tên tệp trong dấu ngoặc kép: {names}.", "sources": []}
+		return {"answer": f"Có nhiều tài liệu {document_code}. Bạn chọn tên tệp trong dấu ngoặc kép: {names}.", "sources": []}
 	rows = frappe.db.sql(
 		"""SELECT d.name AS document, d.file_name, c.page, c.content
 		FROM sw_rag_document d JOIN sw_rag_chunk c ON c.document=d.name
@@ -429,14 +550,145 @@ def _compare_policy_configuration(question):
 	if not model.configured:
 		return {"answer": "Chưa cấu hình mô hình để so sánh dữ liệu ERP với tài liệu RAG.", "sources": []}
 	try:
-		answer = model.chat_policy_configuration(question, erp["answer"], _source_context(rows))
+		answer = model.chat_policy_configuration(question, erp["answer"], _source_context(rows), rules_only=rules_only)
 	except RAGError:
 		return {"answer": "Chưa tạo được kết quả so sánh ERP với tài liệu. Bạn thử lại nhé.", "sources": []}
 	sources = _cited_sources(answer, rows)
 	if not sources:
 		return {"answer": "Chưa tạo được kết quả so sánh có căn cứ từ tài liệu. Bạn thử lại nhé.", "sources": []}
-	return {"answer": answer, "sources": sources,
-	        "erp_sources": [{"doctype": "Policy", "name": policy}, {"doctype": "Policy Version", "name": version}]}
+	if rules_only:
+		rule_names = re.findall(r"(?m)^- Quy tắc (PR-[A-Z0-9-]+)\b", erp["answer"], re.IGNORECASE)
+		erp_sources = [{"doctype": "Policy Rule", "name": name} for name in rule_names]
+	else:
+		erp_sources = [{"doctype": "Policy", "name": policy}, {"doctype": "Policy Version", "name": version}]
+	return {"answer": answer, "sources": sources, "erp_sources": erp_sources}
+
+
+def _propose_policy_fields(question):
+	"""Suggest ERP form values from a uniquely identified ready document."""
+	from social_welfare.erp_questions import QueryError, _display, _resolve, _rows, fields_for, plain
+
+	text = plain(question)
+	program_proposal = bool(re.search(r"\b(?:chuong trinh|doctype support program)\b", text))
+	rule_proposal = bool(re.search(r"\b(?:quy tac|dieu kien xet duyet)\b", text))
+	if not (re.search(r"\b(?:nhap|dien|tao|them|de xuat|goi y)\b", text)
+	        and (program_proposal or rule_proposal or re.search(r"\b(?:chinh sach|doctype policy|doctype chinh sach)\b", text))
+	        and re.search(r"\b(?:truong|doctype|bieu mau|nhap|dien|tao|them)\b", text)
+	        and not re.search(r"\b(?:so sanh|doi chieu|phu hop|khac nhau)\b", text)):
+		return None
+	codes = set(re.findall(r"(?<![\w-])(?:CN|HG)\d{1,4}(?![\w-])", question.upper()))
+	version_info = None
+	version_codes = set(re.findall(r"\bPV-[A-Z0-9-]+\b", question.upper()))
+	if program_proposal and version_codes:
+		if len(version_codes) != 1:
+			return {"answer": "Bạn chọn một phiên bản chính sách để đề xuất chương trình nhé.", "sources": []}
+		try:
+			version = _resolve('Policy Version', next(iter(version_codes)))
+			permitted = fields_for('Policy Version')
+			if 'policy' not in permitted:
+				raise QueryError('Bạn không có quyền xem chính sách liên kết của phiên bản này.')
+			fields = ['name', 'policy'] + [name for name in
+				('version_number', 'status', 'effective_from', 'effective_to', 'approved_by', 'approved_on')
+				if name in permitted]
+			rows = _rows('Policy Version', filters=[['name', '=', version]], fields=fields)
+			if len(rows) != 1 or not rows[0].get('policy'):
+				raise QueryError('Không tìm thấy chính sách liên kết với phiên bản trong phạm vi bạn được xem.')
+			policy = _resolve('Policy', rows[0]['policy'])
+			if not re.fullmatch(r'(?:CN|HG)\d{1,4}', policy.upper()):
+				raise QueryError('Mã chính sách liên kết chưa hỗ trợ tìm tài liệu RAG theo tên. Bạn chọn tài liệu cụ thể nhé.')
+			if codes and codes != {policy.upper()}:
+				raise QueryError(f'Phiên bản {version} liên kết với chính sách {policy}, không trùng mã tài liệu được yêu cầu.')
+			codes = {policy.upper()}
+			version_info = dict(rows[0])
+		except QueryError as exc:
+			return {"answer": str(exc), "sources": []}
+	if len(codes) != 1:
+		return {"answer": "Bạn cho mình một mã tài liệu chính sách, ví dụ CN01, để đề xuất các trường cần nhập nhé.", "sources": []}
+	code = codes.pop()
+	model = _model()
+	if not model.configured:
+		return {"answer": "Trợ lý chưa được cấu hình mô hình để đề xuất các trường.", "sources": []}
+	quoted = re.search(r'[“"]([^”"]+\.(?:pdf|docx|txt|md))[”"]', question, re.IGNORECASE)
+	params = [rf"^{re.escape(code)}([^[:alnum:]]|$)"]
+	filename_filter = " AND file_name=%s" if quoted else ""
+	if quoted:
+		params.append(quoted[1])
+	documents = frappe.db.sql(
+		"SELECT name, file_name FROM sw_rag_document WHERE status='ready' AND UPPER(file_name) REGEXP %s"
+		+ filename_filter + " ORDER BY file_name, name LIMIT 11", tuple(params), as_dict=True)
+	if not documents:
+		return {"answer": f"Chưa tìm thấy tài liệu {code} sẵn sàng trong RAG. Bạn kiểm tra tài liệu đã nạp nhé.", "sources": []}
+	if len(documents) > 1:
+		names = ", ".join(doc.file_name for doc in documents[:10])
+		return {"answer": f"Có nhiều tài liệu {code}. Bạn chọn tên tệp trong dấu ngoặc kép: {names}.", "sources": []}
+	version_candidates = None
+	version_note = ''
+	if program_proposal and version_info is None:
+		try:
+			policy = _resolve('Policy', code)
+			permitted = fields_for('Policy Version')
+			if 'policy' not in permitted:
+				raise QueryError('Không có quyền xem chính sách liên kết của phiên bản.')
+			fields = ['name', 'policy'] + [name for name in
+				('version_number', 'status', 'effective_from', 'effective_to', 'approved_by', 'approved_on')
+				if name in permitted]
+			version_candidates = _rows('Policy Version', filters=[['policy', '=', policy]], fields=fields,
+			                           order_by='name asc')
+		except QueryError:
+			version_note = 'Chưa thể xác định phiên bản liên kết trong phạm vi bạn được xem; cần kiểm tra trong ERP.'
+			version_candidates = []
+	rows = frappe.db.sql(
+		"""SELECT d.name AS document, d.file_name, c.page, c.content
+		FROM sw_rag_document d JOIN sw_rag_chunk c ON c.document=d.name
+		WHERE d.name=%s ORDER BY CAST(SUBSTRING_INDEX(c.name, ':', -1) AS UNSIGNED), c.name LIMIT 41""",
+		documents[0].name, as_dict=True)
+	if not rows:
+		return {"answer": "Tài liệu đã chọn chưa có nội dung để đề xuất các trường.", "sources": []}
+	if len(rows) > 40 or sum(len(row.content) for row in rows) > 48000:
+		return {"answer": "Tài liệu quá dài để đọc đầy đủ trong một lượt. Bạn chọn tài liệu ngắn hơn nhé.", "sources": []}
+	try:
+		if program_proposal:
+			if version_info is None:
+				answer = model.propose_program_fields(question, code, _source_context(rows), omit_version=True)
+			else:
+				answer = model.propose_program_fields(question, code, _source_context(rows), verified_version=version_info)
+		elif rule_proposal:
+			answer = model.propose_rule_fields(question, code, _source_context(rows))
+		else:
+			answer = model.propose_policy_fields(question, code, _source_context(rows))
+	except RAGError:
+		return {"answer": "Chưa tạo được đề xuất từ tài liệu. Bạn thử lại nhé.", "sources": []}
+	sources = _cited_sources(answer, rows)
+	if not sources:
+		return {"answer": "Chưa tạo được đề xuất có căn cứ từ tài liệu. Bạn thử lại nhé.", "sources": []}
+	if version_candidates is not None:
+		answer = '\n'.join(line for line in answer.splitlines()
+		                   if not re.match(r'^\s*[-*•]?\s*(?:\*\*)?Phiên bản chính sách\b', line, re.IGNORECASE)).rstrip()
+		if version_candidates:
+			labels = []
+			for item in version_candidates[:10]:
+				parts = [item['name']]
+				if item.get('status'):
+					parts.append(_display(item['status']))
+				if item.get('effective_from'):
+					parts.append(f"từ {_display(item['effective_from'])}")
+				if item.get('effective_to'):
+					parts.append(f"đến {_display(item['effective_to'])}")
+				labels.append(' · '.join(parts))
+			version_note = '; '.join(labels)
+			if len(version_candidates) > 10:
+				version_note += f'; hiển thị 10 trong {len(version_candidates)} phiên bản'
+			version_note += '. Cán bộ kiểm tra phê duyệt và hiệu lực tại ngày chốt trước khi chọn.'
+		elif not version_note:
+			version_note = f'Chưa tìm thấy phiên bản của {code} trong phạm vi bạn được xem.'
+		answer += '\n- Phiên bản chính sách: ' + version_note
+	result = {"answer": answer, "sources": sources}
+	if version_info:
+		result['erp_sources'] = [{'doctype': 'Policy Version', 'name': version_info['name']},
+		                         {'doctype': 'Policy', 'name': version_info['policy']}]
+	elif version_candidates:
+		result['erp_sources'] = [{'doctype': 'Policy Version', 'name': item['name']} for item in version_candidates[:10]]
+	return result
 
 
 def _explain_policy_document(question):
@@ -603,9 +855,15 @@ def _answer_turn(question, attachment, conversation_id, turns):
 	documents = _list_rag_documents(question, conversation_id=conversation_id)
 	if documents is not None:
 		return documents
+	program_comparison = _compare_program_configuration(question)
+	if program_comparison is not None:
+		return program_comparison
 	configuration_comparison = _compare_policy_configuration(question)
 	if configuration_comparison is not None:
 		return configuration_comparison
+	policy_proposal = _propose_policy_fields(question)
+	if policy_proposal is not None:
+		return policy_proposal
 	from social_welfare.erp_questions import answer_question, is_program_beneficiary_question, is_policy_structure_question, is_policy_rules_question, _context_key, _operational_followup, plain
 	context = frappe.cache().get_value(_context_key(conversation_id), user=True) if conversation_id else None
 	if is_policy_structure_question(question) or is_policy_rules_question(question, context) or is_program_beneficiary_question(question, context):
